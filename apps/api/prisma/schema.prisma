@@ -456,6 +456,16 @@ model Payment {
   @@map("payments")
 }
 
+/// Registro de eventos de webhook ya procesados (para idempotencia: Stripe puede
+/// reenviar el mismo evento varias veces y no debemos procesarlo dos veces).
+model ProcessedWebhookEvent {
+  id        String   @id
+  type      String
+  createdAt DateTime @default(now())
+
+  @@map("processed_webhook_events")
+}
+
 /// Suscripción del usuario a un plan de pago (gestionada en Stripe).
 model Subscription {
   id                   String             @id @default(cuid())

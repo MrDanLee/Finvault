@@ -29,15 +29,22 @@ import { alertRoutes } from './routes/alerts.js';
 import { activityRoutes } from './routes/activity.js';
 import { streamRoutes } from './routes/stream.js';
 import { billingRoutes } from './routes/billing.js';
+import { webhookRoutes } from './routes/webhooks.js';
 import { adminRoutes } from './routes/admin.js';
 import type { Env } from './config/env.js';
+import type { BillingGateway } from './services/billing/gateway.js';
+
+export interface BuildAppOptions {
+  /** Inyecta un gateway de facturación (tests con fake). */
+  billing?: BillingGateway | null;
+}
 
 /**
  * Construye la instancia de Fastify con sus plugins y rutas registrados.
  * Separar la construcción del arranque (`listen`) permite reutilizar la
  * misma app en los tests sin abrir un puerto real.
  */
-export async function buildApp(env: Env): Promise<FastifyInstance> {
+export async function buildApp(env: Env, opts: BuildAppOptions = {}): Promise<FastifyInstance> {
   const app = Fastify({
     logger: buildLoggerOptions(env),
     // Genera un request-id por petición (base para el tracing de la fase 7)
@@ -47,6 +54,24 @@ export async function buildApp(env: Env): Promise<FastifyInstance> {
 
   // Configuración accesible desde toda la app
   app.decorate('env', env);
+
+  // Parser de JSON que además conserva el cuerpo crudo en `request.rawBody`.
+  // Es imprescindible para verificar la firma de los webhooks de Stripe, que se
+  // calcula sobre los bytes exactos recibidos (no sobre el JSON re-serializado).
+  app.removeAllContentTypeParsers();
+  app.addContentTypeParser('application/json', { parseAs: 'buffer' }, (req, body, done) => {
+    req.rawBody = body as Buffer;
+    const text = (body as Buffer).toString('utf8');
+    if (text.length === 0) {
+      done(null, {});
+      return;
+    }
+    try {
+      done(null, JSON.parse(text));
+    } catch (err) {
+      done(err as Error, undefined);
+    }
+  });
 
   // Plugins base
   await app.register(sensible);
@@ -59,7 +84,7 @@ export async function buildApp(env: Env): Promise<FastifyInstance> {
   await app.register(schedulerPlugin);
   await app.register(queuesPlugin);
   await app.register(cachePlugin);
-  await app.register(billingPlugin);
+  await app.register(billingPlugin, opts.billing !== undefined ? { gateway: opts.billing } : {});
   await app.register(socketPlugin);
   await app.register(eventSubscribersPlugin);
 
@@ -80,6 +105,7 @@ export async function buildApp(env: Env): Promise<FastifyInstance> {
   await app.register(activityRoutes);
   await app.register(streamRoutes);
   await app.register(billingRoutes);
+  await app.register(webhookRoutes);
   await app.register(adminRoutes);
 
   return app;

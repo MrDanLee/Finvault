@@ -40,6 +40,8 @@ declare module 'fastify' {
       email: string;
       role: Role;
     };
+    /** Cuerpo crudo de la petición (para verificar firmas de webhooks). */
+    rawBody?: Buffer;
   }
 }
 
