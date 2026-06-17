@@ -4,6 +4,7 @@ import sensible from '@fastify/sensible';
 import { buildLoggerOptions } from './utils/logger.js';
 import { compressPlugin } from './plugins/compress.js';
 import { requestIdPlugin } from './plugins/request-id.js';
+import { sentryPlugin } from './plugins/sentry.js';
 import { prismaPlugin } from './plugins/prisma.js';
 import { rateLimitPlugin } from './plugins/rate-limit.js';
 import { securityPlugin } from './plugins/security.js';
@@ -80,6 +81,7 @@ export async function buildApp(env: Env, opts: BuildAppOptions = {}): Promise<Fa
 
   // Plugins base
   await app.register(sensible);
+  await app.register(sentryPlugin);
   await app.register(requestIdPlugin);
   await app.register(compressPlugin);
   await app.register(securityPlugin);

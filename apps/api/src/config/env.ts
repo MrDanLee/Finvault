@@ -45,6 +45,9 @@ const envSchema = z.object({
   GITHUB_CLIENT_ID: z.string().optional(),
   GITHUB_CLIENT_SECRET: z.string().optional(),
 
+  // Observabilidad (opcional).
+  SENTRY_DSN: z.string().optional(),
+
   // Stripe (opcional; la facturación se activa si hay clave secreta).
   STRIPE_SECRET_KEY: z.string().optional(),
   STRIPE_WEBHOOK_SECRET: z.string().optional(),
