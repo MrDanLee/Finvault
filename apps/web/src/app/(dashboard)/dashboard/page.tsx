@@ -7,6 +7,7 @@ import { useRealtimeEvent } from '@/lib/realtime';
 import { money, date } from '@/lib/format';
 import { StatCard } from '@/components/ui/stat-card';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Skeleton } from '@/components/ui/skeleton';
 import { MonthlyChart } from '@/components/charts/lazy';
 import { OnboardingChecklist } from '@/components/onboarding/onboarding-checklist';
 
@@ -32,31 +33,39 @@ export default function DashboardPage() {
 
       <OnboardingChecklist />
 
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <StatCard
-          title="Saldo total"
-          value={summary.data ? money(summary.data.totalBalanceCents) : '—'}
-        />
-        <StatCard
-          title="Ingresos (mes)"
-          value={summary.data ? money(summary.data.thisMonth.incomeCents) : '—'}
-          hintColor="green"
-        />
-        <StatCard
-          title="Gastos (mes)"
-          value={summary.data ? money(summary.data.thisMonth.expenseCents) : '—'}
-          hint={
-            summary.data
-              ? `${summary.data.expenseChangePercent >= 0 ? '+' : ''}${summary.data.expenseChangePercent}% vs mes anterior`
-              : undefined
-          }
-          hintColor={summary.data && summary.data.expenseChangePercent > 0 ? 'red' : 'green'}
-        />
-        <StatCard
-          title="Balance (mes)"
-          value={summary.data ? money(summary.data.thisMonth.netCents) : '—'}
-        />
-      </div>
+      {!summary.data ? (
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          {Array.from({ length: 4 }).map((_, i) => (
+            <Skeleton key={i} className="h-24" />
+          ))}
+        </div>
+      ) : (
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <StatCard
+            title="Saldo total"
+            value={summary.data ? money(summary.data.totalBalanceCents) : '—'}
+          />
+          <StatCard
+            title="Ingresos (mes)"
+            value={summary.data ? money(summary.data.thisMonth.incomeCents) : '—'}
+            hintColor="green"
+          />
+          <StatCard
+            title="Gastos (mes)"
+            value={summary.data ? money(summary.data.thisMonth.expenseCents) : '—'}
+            hint={
+              summary.data
+                ? `${summary.data.expenseChangePercent >= 0 ? '+' : ''}${summary.data.expenseChangePercent}% vs mes anterior`
+                : undefined
+            }
+            hintColor={summary.data && summary.data.expenseChangePercent > 0 ? 'red' : 'green'}
+          />
+          <StatCard
+            title="Balance (mes)"
+            value={summary.data ? money(summary.data.thisMonth.netCents) : '—'}
+          />
+        </div>
+      )}
 
       <Card>
         <CardHeader>
