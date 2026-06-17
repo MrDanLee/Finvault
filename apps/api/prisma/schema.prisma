@@ -305,6 +305,10 @@ model Transaction {
   tags     TransactionTag[]
 
   @@index([userId, date])
+  // Cubre filtro + orden de la paginación por cursor (date DESC, id DESC).
+  @@index([userId, date, id])
+  // Acelera las estadísticas agrupadas por categoría dentro de un rango.
+  @@index([userId, categoryId, date])
   @@index([accountId])
   @@index([categoryId])
   @@index([transferId])
