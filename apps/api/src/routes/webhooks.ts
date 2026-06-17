@@ -29,7 +29,7 @@ export const webhookRoutes: FastifyPluginAsync = async (fastify) => {
       return reply.badRequest('Firma inválida');
     }
 
-    const processed = await handleWebhookEvent(fastify.prisma, fastify.env, event);
+    const processed = await handleWebhookEvent(fastify, event);
     return reply.send({ received: true, processed });
   });
 };

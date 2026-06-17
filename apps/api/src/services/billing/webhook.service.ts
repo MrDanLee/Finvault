@@ -1,8 +1,8 @@
-import type { PrismaClient } from '@prisma/client';
-import type { Env } from '../../config/env.js';
+import type { FastifyInstance } from 'fastify';
 import type { GatewaySubscription, GatewayWebhookEvent } from './gateway.js';
 import { updatePaymentStatusByIntent, mapPaymentStatus } from './payment.service.js';
 import { upsertSubscription } from './subscription.service.js';
+import { handlePaymentFailed, handlePaymentRecovered } from './dunning.service.js';
 
 /** Lee un campo string de un objeto Stripe sin perder el tipado en `unknown`. */
 function str(obj: Record<string, unknown>, key: string): string | null {
@@ -35,10 +35,11 @@ function parseSubscriptionObject(obj: Record<string, unknown>): GatewaySubscript
  * Devuelve `true` si lo procesó, `false` si era un duplicado.
  */
 export async function handleWebhookEvent(
-  prisma: PrismaClient,
-  env: Env,
+  app: FastifyInstance,
   event: GatewayWebhookEvent,
 ): Promise<boolean> {
+  const { prisma, env } = app;
+
   // Idempotencia: intenta registrar el evento; si ya existe, es un duplicado.
   try {
     await prisma.processedWebhookEvent.create({ data: { id: event.id, type: event.type } });
@@ -70,6 +71,19 @@ export async function handleWebhookEvent(
         const user = await prisma.user.findUnique({ where: { stripeCustomerId: customerId } });
         if (user) await upsertSubscription(prisma, env, user.id, parsed);
       }
+      break;
+    }
+
+    case 'invoice.payment_failed': {
+      // Dunning: avisamos al usuario para que actualice su tarjeta.
+      const customerId = str(obj, 'customer');
+      if (customerId) await handlePaymentFailed(app, customerId);
+      break;
+    }
+
+    case 'invoice.payment_succeeded': {
+      const customerId = str(obj, 'customer');
+      if (customerId) await handlePaymentRecovered(app, customerId);
       break;
     }
 
