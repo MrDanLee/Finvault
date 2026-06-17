@@ -21,6 +21,7 @@ import { recurringRoutes } from './routes/recurring.js';
 import { budgetRoutes } from './routes/budgets.js';
 import { statsRoutes } from './routes/stats.js';
 import { goalRoutes } from './routes/goals.js';
+import { notificationRoutes } from './routes/notifications.js';
 import { adminRoutes } from './routes/admin.js';
 import type { Env } from './config/env.js';
 
@@ -64,6 +65,7 @@ export async function buildApp(env: Env): Promise<FastifyInstance> {
   await app.register(budgetRoutes);
   await app.register(statsRoutes);
   await app.register(goalRoutes);
+  await app.register(notificationRoutes);
   await app.register(adminRoutes);
 
   return app;
