@@ -8,6 +8,7 @@ import { money, date } from '@/lib/format';
 import { StatCard } from '@/components/ui/stat-card';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { MonthlyChart } from '@/components/charts/lazy';
+import { OnboardingChecklist } from '@/components/onboarding/onboarding-checklist';
 
 export default function DashboardPage() {
   const summary = useAsync(getSummary, []);
@@ -28,6 +29,8 @@ export default function DashboardPage() {
   return (
     <div className="space-y-6">
       <h1 className="text-2xl font-bold">Dashboard</h1>
+
+      <OnboardingChecklist />
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <StatCard
