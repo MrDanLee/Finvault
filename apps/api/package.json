@@ -12,10 +12,10 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
-    "db:migrate": "prisma migrate dev --schema=prisma/schema.prisma",
-    "db:deploy": "prisma migrate deploy --schema=prisma/schema.prisma",
-    "db:seed": "tsx prisma/seed.ts",
-    "db:studio": "prisma studio --schema=prisma/schema.prisma",
+    "db:migrate": "dotenv -e ../../.env -- prisma migrate dev --schema=prisma/schema.prisma",
+    "db:deploy": "dotenv -e ../../.env -- prisma migrate deploy --schema=prisma/schema.prisma",
+    "db:seed": "dotenv -e ../../.env -- tsx prisma/seed.ts",
+    "db:studio": "dotenv -e ../../.env -- prisma studio --schema=prisma/schema.prisma",
     "db:generate": "prisma generate --schema=prisma/schema.prisma"
   },
   "prisma": {
@@ -34,6 +34,7 @@
     "zod": "^3.24.1"
   },
   "devDependencies": {
+    "dotenv-cli": "^8.0.0",
     "pino-pretty": "^13.0.0",
     "prisma": "^6.1.0",
     "tsup": "^8.3.5",
