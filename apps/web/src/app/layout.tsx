@@ -3,6 +3,7 @@ import { Toaster } from 'sonner';
 import { ThemeProvider } from '@/components/theme-provider';
 import { AuthProvider } from '@/lib/auth-context';
 import { QueryProvider } from '@/lib/query-client';
+import { ServiceWorkerRegister } from '@/components/service-worker-register';
 import './globals.css';
 
 export const metadata: Metadata = {
@@ -24,6 +25,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
             <AuthProvider>{children}</AuthProvider>
           </QueryProvider>
           <Toaster richColors closeButton position="bottom-right" />
+          <ServiceWorkerRegister />
         </ThemeProvider>
       </body>
     </html>
