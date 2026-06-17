@@ -15,6 +15,7 @@ import { NotFoundError } from '../services/account.service.js';
 import { createTransferSchema } from '../schemas/transfer.js';
 import { createTransfer, TransferError } from '../services/transfer.service.js';
 import { transactionsToCSV, transactionsToPDF } from '../services/export.service.js';
+import { importTransactionsFromCSV } from '../services/import.service.js';
 
 /**
  * Endpoints de transacciones. Crear/editar/eliminar actualizan el saldo de la
@@ -110,6 +111,25 @@ export const transactionRoutes: FastifyPluginAsync = async (fastify) => {
     try {
       const tx = await createTransaction(fastify.prisma, request.authUser!.id, parsed.data);
       return reply.code(201).send({ transaction: toTransactionDTO(tx) });
+    } catch (err) {
+      if (err instanceof NotFoundError) return reply.notFound(err.message);
+      throw err;
+    }
+  });
+
+  fastify.post('/transactions/import', async (request, reply) => {
+    const parsed = z
+      .object({ accountId: z.string().min(1), csv: z.string().min(1).max(5_000_000) })
+      .safeParse(request.body);
+    if (!parsed.success) return reply.badRequest('Datos de importación inválidos');
+    try {
+      const result = await importTransactionsFromCSV(
+        fastify.prisma,
+        request.authUser!.id,
+        parsed.data.accountId,
+        parsed.data.csv,
+      );
+      return reply.send(result);
     } catch (err) {
       if (err instanceof NotFoundError) return reply.notFound(err.message);
       throw err;
