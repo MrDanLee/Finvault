@@ -6,6 +6,7 @@ import type { Env } from '../config/env.js';
 import type { AccessTokenPayload } from '../services/token.service.js';
 import type { AppQueues } from '../plugins/queues.js';
 import type { Cache } from '../cache/cache.js';
+import type { BillingGateway } from '../services/billing/gateway.js';
 
 /**
  * Augmentación de tipos de Fastify: lo que decoramos en la instancia y en la
@@ -21,6 +22,8 @@ declare module 'fastify' {
     queues: AppQueues;
     /** Caché de aplicación (Redis, o en memoria en tests). */
     cache: Cache;
+    /** Gateway de facturación (Stripe), o null si no está configurado. */
+    billing: BillingGateway | null;
     /** preHandler que exige un access token válido. */
     authenticate: preHandlerHookHandler;
     /** Genera un preHandler que exige uno de los roles indicados. */
