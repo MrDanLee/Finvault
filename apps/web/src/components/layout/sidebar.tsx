@@ -9,6 +9,7 @@ import {
   PiggyBank,
   Target,
   BarChart3,
+  BellRing,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
@@ -19,6 +20,7 @@ const NAV_ITEMS = [
   { href: '/budgets', label: 'Presupuestos', icon: PiggyBank },
   { href: '/goals', label: 'Metas', icon: Target },
   { href: '/stats', label: 'Estadísticas', icon: BarChart3 },
+  { href: '/alerts', label: 'Alertas', icon: BellRing },
 ] as const;
 
 export function Sidebar() {
