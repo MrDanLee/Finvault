@@ -1,12 +1,14 @@
 'use client';
 
-import { createContext, useContext, useState, useCallback, type ReactNode } from 'react';
+import { createContext, useContext, useState, useCallback, useEffect, type ReactNode } from 'react';
 import type { User } from '@finvault/shared';
-import { api, setAccessToken } from './api';
+import { api, setAccessToken, refreshSession } from './api';
 
 interface AuthContextValue {
   user: User | null;
   isLoading: boolean;
+  /** false hasta que termina el primer intento de restaurar sesión. */
+  isReady: boolean;
   login: (email: string, password: string) => Promise<void>;
   register: (name: string, email: string, password: string) => Promise<void>;
   logout: () => Promise<void>;
@@ -18,10 +20,31 @@ const AuthContext = createContext<AuthContextValue | null>(null);
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [isLoading, setIsLoading] = useState(false);
+  const [isReady, setIsReady] = useState(false);
 
   const setSession = useCallback((nextUser: User, token: string) => {
     setAccessToken(token);
     setUser(nextUser);
+  }, []);
+
+  // Al montar, intentamos restaurar la sesión con la cookie de refresh.
+  useEffect(() => {
+    let active = true;
+    void (async () => {
+      const token = await refreshSession();
+      if (active && token) {
+        try {
+          const { data } = await api.get<{ user: User }>('/auth/me');
+          if (active) setUser(data.user);
+        } catch {
+          /* sin sesión */
+        }
+      }
+      if (active) setIsReady(true);
+    })();
+    return () => {
+      active = false;
+    };
   }, []);
 
   const login = useCallback(
@@ -68,7 +91,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   return (
-    <AuthContext.Provider value={{ user, isLoading, login, register, logout, setSession }}>
+    <AuthContext.Provider value={{ user, isLoading, isReady, login, register, logout, setSession }}>
       {children}
     </AuthContext.Provider>
   );

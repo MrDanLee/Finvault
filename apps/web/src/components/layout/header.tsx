@@ -1,6 +1,7 @@
-import { Bell, UserCircle } from 'lucide-react';
+import { Bell } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { ThemeToggle } from '@/components/layout/theme-toggle';
+import { UserMenu } from '@/components/layout/user-menu';
 
 export function Header() {
   return (
@@ -12,9 +13,7 @@ export function Header() {
         <Button variant="ghost" size="icon" aria-label="Notificaciones">
           <Bell className="h-5 w-5" />
         </Button>
-        <Button variant="ghost" size="icon" aria-label="Perfil">
-          <UserCircle className="h-5 w-5" />
-        </Button>
+        <UserMenu />
       </div>
     </header>
   );
