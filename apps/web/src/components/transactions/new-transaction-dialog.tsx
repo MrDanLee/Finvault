@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { Plus } from 'lucide-react';
+import { toast } from 'sonner';
 import { createTransaction, getAccounts, getCategories } from '@/lib/api/finance';
 import { useAsync } from '@/hooks/use-async';
 import { Button } from '@/components/ui/button';
@@ -48,7 +49,10 @@ export function NewTransactionDialog({ onCreated }: { onCreated: () => void }) {
       setAmount('');
       setDescription('');
       setCategoryId('');
+      toast.success('Transacción creada');
       onCreated();
+    } catch {
+      toast.error('No se pudo crear la transacción');
     } finally {
       setSubmitting(false);
     }
