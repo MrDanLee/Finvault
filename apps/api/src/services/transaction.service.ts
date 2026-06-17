@@ -1,6 +1,7 @@
 import type { Prisma, PrismaClient, Transaction, TransactionType } from '@prisma/client';
 import type { Transaction as TransactionDTO } from '@finvault/shared';
 import { NotFoundError } from './account.service.js';
+import { suggestCategoryId } from './categorization.service.js';
 import type { CreateTransactionInput, UpdateTransactionInput } from '../schemas/transaction.js';
 
 /**
@@ -51,6 +52,10 @@ export async function createTransaction(
   userId: string,
   input: CreateTransactionInput,
 ): Promise<Transaction> {
+  // Si no se indica categoría, intentamos deducirla por la descripción.
+  const categoryId =
+    input.categoryId ?? (await suggestCategoryId(prisma, userId, input.description));
+
   return prisma.$transaction(async (tx) => {
     const account = await tx.account.findFirst({
       where: { id: input.accountId, userId },
@@ -63,7 +68,7 @@ export async function createTransaction(
       data: {
         userId,
         accountId: input.accountId,
-        categoryId: input.categoryId ?? null,
+        categoryId,
         type: input.type,
         amountCents: input.amountCents,
         currency: account.currency,
