@@ -8,6 +8,8 @@ import {
   removePaymentMethod,
   toPaymentMethodDTO,
 } from '../services/billing/payment-method.service.js';
+import { createPayment, listPayments, toPaymentDTO } from '../services/billing/payment.service.js';
+import { createPaymentSchema } from '../schemas/payment.js';
 
 export const billingRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.addHook('preHandler', fastify.authenticate);
@@ -58,6 +60,29 @@ export const billingRoutes: FastifyPluginAsync = async (fastify) => {
         return reply.code(err.statusCode).send({ message: err.message });
       throw err;
     }
+  });
+
+  // Crea un pago puntual (PaymentIntent).
+  fastify.post('/billing/payments', async (request, reply) => {
+    const gw = billingOr503(reply);
+    if (!gw) return reply;
+    const parsed = createPaymentSchema.safeParse(request.body);
+    if (!parsed.success) {
+      return reply.badRequest(parsed.error.issues.map((i) => i.message).join(', '));
+    }
+    const { payment, clientSecret } = await createPayment(
+      fastify.prisma,
+      gw,
+      request.authUser!.id,
+      parsed.data,
+    );
+    return reply.code(201).send({ payment: toPaymentDTO(payment, clientSecret) });
+  });
+
+  // Historial de pagos del usuario.
+  fastify.get('/billing/payments', async (request, reply) => {
+    const payments = await listPayments(fastify.prisma, request.authUser!.id);
+    return reply.send({ payments: payments.map((p) => toPaymentDTO(p)) });
   });
 
   // Elimina (desvincula) un método de pago.
