@@ -1,5 +1,6 @@
 import type { PrismaClient, Role } from '@prisma/client';
 import type { preHandlerHookHandler } from 'fastify';
+import type { OAuth2Namespace } from '@fastify/oauth2';
 import type { Env } from '../config/env.js';
 import type { AccessTokenPayload } from '../services/token.service.js';
 
@@ -15,6 +16,9 @@ declare module 'fastify' {
     authenticate: preHandlerHookHandler;
     /** Genera un preHandler que exige uno de los roles indicados. */
     authorize: (...roles: Role[]) => preHandlerHookHandler;
+    /** Espacios OAuth, presentes solo si el proveedor está configurado. */
+    googleOAuth2?: OAuth2Namespace;
+    githubOAuth2?: OAuth2Namespace;
   }
 
   interface FastifyRequest {
