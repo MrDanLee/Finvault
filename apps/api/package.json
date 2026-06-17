@@ -14,6 +14,7 @@
     "test:watch": "dotenv -e ../../.env -- vitest",
     "db:migrate": "dotenv -e ../../.env -- prisma migrate dev --schema=prisma/schema.prisma",
     "db:deploy": "dotenv -e ../../.env -- prisma migrate deploy --schema=prisma/schema.prisma",
+    "db:status": "dotenv -e ../../.env -- prisma migrate status --schema=prisma/schema.prisma",
     "db:seed": "dotenv -e ../../.env -- tsx prisma/seed.ts",
     "db:studio": "dotenv -e ../../.env -- prisma studio --schema=prisma/schema.prisma",
     "db:generate": "prisma generate --schema=prisma/schema.prisma",

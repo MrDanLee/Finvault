@@ -78,6 +78,11 @@ jobs:
       - name: Apply database migrations
         run: npm run db:deploy --workspace=@finvault/api
 
+      # Gate: si hay migraciones pendientes/fallidas, el CI falla. Garantiza que
+      # el deploy nunca corra con migraciones rotas o sin aplicar.
+      - name: Verify migration status
+        run: npm run db:status --workspace=@finvault/api
+
       - name: Lint
         run: npm run lint
 
