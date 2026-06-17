@@ -9,6 +9,7 @@ export interface FinvaultEvents {
   'transaction.created': {
     userId: string;
     transactionId: string;
+    accountId: string;
     categoryId: string | null;
     type: 'INCOME' | 'EXPENSE' | 'TRANSFER';
     amountCents: number;

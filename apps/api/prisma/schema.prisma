@@ -70,6 +70,17 @@ enum Role {
   SUPER_ADMIN
 }
 
+enum AlertType {
+  SPEND_OVER // un único gasto supera el umbral
+  BALANCE_UNDER // el saldo de una cuenta baja del umbral
+  INCOME_OVER // un único ingreso supera el umbral
+}
+
+enum AlertChannel {
+  PUSH
+  EMAIL
+}
+
 enum OAuthProvider {
   GOOGLE
   GITHUB
@@ -115,6 +126,7 @@ model User {
   oauthAccounts      OAuthAccount[]
   auditLogs          AuditLog[]
   recurringTxns      RecurringTransaction[]
+  alertRules         AlertRule[]
 
   @@map("users")
 }
@@ -390,4 +402,22 @@ model Notification {
 
   @@index([userId, read])
   @@map("notifications")
+}
+
+/// Regla de alerta configurable por el usuario: "avísame si gasto más de X".
+model AlertRule {
+  id             String         @id @default(cuid())
+  userId         String
+  type           AlertType
+  thresholdCents Int
+  /// Canales por los que se notifica al dispararse la alerta.
+  channels       AlertChannel[]
+  enabled        Boolean        @default(true)
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime       @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, enabled])
+  @@map("alert_rules")
 }

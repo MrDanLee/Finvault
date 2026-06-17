@@ -114,6 +114,7 @@ export const transactionRoutes: FastifyPluginAsync = async (fastify) => {
       eventBus.emit('transaction.created', {
         userId: tx.userId,
         transactionId: tx.id,
+        accountId: tx.accountId,
         categoryId: tx.categoryId,
         type: tx.type,
         amountCents: tx.amountCents,

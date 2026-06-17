@@ -3,6 +3,7 @@ import { eventBus } from './bus.js';
 import { periodWindow } from '../services/budget.service.js';
 import { notify } from '../realtime/notifier.js';
 import { buildSecurityAlertEmail } from '../services/mailer.js';
+import { ruleFires, alertMessage } from '../services/alert.service.js';
 
 /**
  * Suscriptores a los eventos internos. Aquí vive la lógica que reacciona a lo
@@ -36,6 +37,46 @@ export const eventSubscribersPlugin = fp((fastify, _opts, done) => {
         spentCents: spent,
         limitCents: budget.limitCents,
       });
+    }
+  });
+
+  // Evaluación de las alertas que el propio usuario ha configurado.
+  eventBus.on('transaction.created', async ({ userId, accountId, type, amountCents }) => {
+    const rules = await prisma.alertRule.findMany({ where: { userId, enabled: true } });
+    if (rules.length === 0) return;
+
+    const account = await prisma.account.findUnique({ where: { id: accountId } });
+    const ctx = {
+      type,
+      amountCents,
+      accountBalanceCents: account?.balanceCents ?? 0,
+    };
+
+    for (const rule of rules) {
+      if (!ruleFires(rule, ctx)) continue;
+      const message = alertMessage(rule);
+
+      if (rule.channels.includes('PUSH')) {
+        await notify(fastify, userId, {
+          type: 'SYSTEM',
+          priority: 'HIGH',
+          title: 'Alerta activada',
+          message,
+        });
+      }
+      if (rule.channels.includes('EMAIL')) {
+        const user = await prisma.user.findUnique({
+          where: { id: userId },
+          select: { email: true },
+        });
+        if (user) {
+          await fastify.queues.email.enqueue({
+            to: user.email,
+            subject: 'Alerta de FinVault',
+            html: buildSecurityAlertEmail('Alerta activada', message),
+          });
+        }
+      }
     }
   });
 
