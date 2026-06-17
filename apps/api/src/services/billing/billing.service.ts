@@ -41,3 +41,18 @@ export async function ensureCustomerForUser(
   const user = await prisma.user.findUniqueOrThrow({ where: { id: userId } });
   return ensureCustomer(prisma, gateway, user);
 }
+
+/**
+ * Crea una sesión del portal de facturación de Stripe: una página pre-hecha y
+ * segura donde el usuario gestiona su plan, facturas y tarjetas. Delegar en
+ * Stripe nos ahorra construir (y mantener) toda esa UI.
+ */
+export async function createBillingPortal(
+  prisma: PrismaClient,
+  gateway: BillingGateway,
+  userId: string,
+  returnUrl: string,
+): Promise<{ url: string }> {
+  const customerId = await ensureCustomerForUser(prisma, gateway, userId);
+  return gateway.createBillingPortalSession({ customerId, returnUrl });
+}

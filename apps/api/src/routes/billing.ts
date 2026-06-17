@@ -1,6 +1,10 @@
 import type { FastifyPluginAsync, FastifyReply } from 'fastify';
 import type { BillingGateway } from '../services/billing/gateway.js';
-import { BillingError, ensureCustomerForUser } from '../services/billing/billing.service.js';
+import {
+  BillingError,
+  ensureCustomerForUser,
+  createBillingPortal,
+} from '../services/billing/billing.service.js';
 import {
   createSetupIntent,
   syncPaymentMethods,
@@ -115,6 +119,19 @@ export const billingRoutes: FastifyPluginAsync = async (fastify) => {
         return reply.code(err.statusCode).send({ message: err.message });
       throw err;
     }
+  });
+
+  // Crea una sesión del portal de facturación de Stripe y devuelve su URL.
+  fastify.post('/billing/portal', async (request, reply) => {
+    const gw = billingOr503(reply);
+    if (!gw) return reply;
+    const { url } = await createBillingPortal(
+      fastify.prisma,
+      gw,
+      request.authUser!.id,
+      `${fastify.env.WEB_URL}/billing`,
+    );
+    return reply.send({ url });
   });
 
   // Suscripción vigente (o plan gratuito si no hay).
