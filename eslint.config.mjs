@@ -2,6 +2,7 @@
 import js from '@eslint/js';
 import tseslint from 'typescript-eslint';
 import prettier from 'eslint-config-prettier';
+import security from 'eslint-plugin-security';
 
 /**
  * Configuración ESLint base (flat config) compartida por todo el monorepo.
@@ -24,6 +25,17 @@ export default tseslint.config(
   },
   js.configs.recommended,
   ...tseslint.configs.recommendedTypeChecked,
+  // Análisis estático de seguridad (SAST). Las reglas basadas en acceso por
+  // índice generan demasiados falsos positivos en código tipado, así que
+  // mantenemos las realmente útiles (eval, child_process, regex inseguras…).
+  {
+    plugins: { security },
+    rules: {
+      ...security.configs.recommended.rules,
+      'security/detect-object-injection': 'off',
+      'security/detect-non-literal-fs-filename': 'off',
+    },
+  },
   {
     languageOptions: {
       parserOptions: {

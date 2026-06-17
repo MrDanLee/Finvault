@@ -6,14 +6,92 @@ on:
   pull_request:
     branches: [main]
 
-# Cancela ejecuciones previas del mismo branch/PR para ahorrar minutos de CI
 concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
   quality:
-    name: Lint · Typecheck · Test
+    name: Lint · Typecheck · Test · Build
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: finvault
+          POSTGRES_PASSWORD: finvault
+          POSTGRES_DB: finvault
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U finvault"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    env:
+      DATABASE_URL: postgresql://finvault:finvault@localhost:5432/finvault?schema=public
+      REDIS_URL: redis://localhost:6379
+      JWT_ACCESS_SECRET: ci-access-secret-0123456789
+      JWT_REFRESH_SECRET: ci-refresh-secret-0123456789
+      COOKIE_SECRET: ci-cookie-secret-0123456789
+      ENCRYPTION_KEY: '0000000000000000000000000000000000000000000000000000000000000000'
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Create .env for tooling
+        run: |
+          cat > .env <<EOF
+          NODE_ENV=test
+          DATABASE_URL=$DATABASE_URL
+          REDIS_URL=$REDIS_URL
+          JWT_ACCESS_SECRET=$JWT_ACCESS_SECRET
+          JWT_REFRESH_SECRET=$JWT_REFRESH_SECRET
+          COOKIE_SECRET=$COOKIE_SECRET
+          ENCRYPTION_KEY=$ENCRYPTION_KEY
+          EOF
+
+      - name: Generate Prisma client
+        run: npm run db:generate --workspace=@finvault/api
+
+      - name: Apply database migrations
+        run: npm run db:deploy --workspace=@finvault/api
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Type check
+        run: npm run typecheck
+
+      - name: Test
+        run: npm run test
+
+      - name: Build
+        run: npm run build
+
+  security:
+    name: Security scanning
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -28,14 +106,8 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      - name: Lint
-        run: npm run lint
+      - name: Audit production dependencies (falla con high/critical)
+        run: npm audit --omit=dev --audit-level=high
 
-      - name: Type check
-        run: npm run typecheck
-
-      - name: Test
-        run: npm run test
-
-      - name: Build
-        run: npm run build
+      - name: Audit completo (informativo)
+        run: npm audit || true
