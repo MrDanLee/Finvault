@@ -17,6 +17,8 @@ import { createTransfer, TransferError } from '../services/transfer.service.js';
 import { transactionsToCSV, transactionsToPDF } from '../services/export.service.js';
 import { importTransactionsFromCSV } from '../services/import.service.js';
 import { eventBus } from '../events/bus.js';
+import { emitToUser } from '../realtime/emit.js';
+import { invalidateUserStats } from '../cache/keys.js';
 
 /**
  * Endpoints de transacciones. Crear/editar/eliminar actualizan el saldo de la
@@ -152,6 +154,8 @@ export const transactionRoutes: FastifyPluginAsync = async (fastify) => {
     }
     try {
       const result = await createTransfer(fastify.prisma, request.authUser!.id, parsed.data);
+      await invalidateUserStats(fastify.cache, request.authUser!.id);
+      emitToUser(fastify.io, request.authUser!.id, 'data:invalidate', { resource: 'accounts' });
       return reply.code(201).send({
         transferId: result.transferId,
         debit: toTransactionDTO(result.debit),
@@ -183,6 +187,8 @@ export const transactionRoutes: FastifyPluginAsync = async (fastify) => {
     const { id } = request.params as { id: string };
     try {
       await deleteTransaction(fastify.prisma, request.authUser!.id, id);
+      await invalidateUserStats(fastify.cache, request.authUser!.id);
+      emitToUser(fastify.io, request.authUser!.id, 'data:invalidate', { resource: 'transactions' });
       return reply.code(204).send();
     } catch (err) {
       if (err instanceof NotFoundError) return reply.notFound(err.message);

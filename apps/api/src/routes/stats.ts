@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { startOfMonth, endOfMonth } from '@finvault/shared';
 import { dashboardSummary, categoryBreakdown, monthlyTrend } from '../services/stats.service.js';
 import { requireFeature } from '../services/billing/features.service.js';
+import { cacheKeys } from '../cache/keys.js';
 
 export const statsRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.addHook('preHandler', fastify.authenticate);
@@ -11,7 +12,7 @@ export const statsRoutes: FastifyPluginAsync = async (fastify) => {
     const userId = request.authUser!.id;
     // El resumen es caro (varias agregaciones) y se pide en cada carga del
     // dashboard: lo cacheamos 60s. Se invalida al crear/borrar transacciones.
-    const summary = await fastify.cache.getOrSet(`stats:${userId}:summary`, 60, () =>
+    const summary = await fastify.cache.getOrSet(cacheKeys.statsSummary(userId), 60, () =>
       dashboardSummary(fastify.prisma, userId),
     );
     return reply.send(summary);
@@ -30,13 +31,17 @@ export const statsRoutes: FastifyPluginAsync = async (fastify) => {
     const now = new Date();
     const start = parsed.data.from ?? startOfMonth(now);
     const end = parsed.data.to ?? endOfMonth(now);
-    const slices = await categoryBreakdown(
-      fastify.prisma,
-      request.authUser!.id,
-      parsed.data.type,
-      start,
-      end,
-    );
+    const userId = request.authUser!.id;
+    const compute = () => categoryBreakdown(fastify.prisma, userId, parsed.data.type, start, end);
+    // Solo cacheamos el rango por defecto (mes actual); rangos a medida no.
+    const isDefaultRange = !parsed.data.from && !parsed.data.to;
+    const slices = isDefaultRange
+      ? await fastify.cache.getOrSet(
+          cacheKeys.statsByCategory(userId, parsed.data.type),
+          60,
+          compute,
+        )
+      : await compute();
     return reply.send({ slices });
   });
 
@@ -46,7 +51,11 @@ export const statsRoutes: FastifyPluginAsync = async (fastify) => {
       .safeParse(request.query);
     if (!parsed.success) return reply.badRequest('Parámetros inválidos');
 
-    const points = await monthlyTrend(fastify.prisma, request.authUser!.id, parsed.data.months);
+    const userId = request.authUser!.id;
+    const months = parsed.data.months;
+    const points = await fastify.cache.getOrSet(cacheKeys.statsMonthly(userId, months), 60, () =>
+      monthlyTrend(fastify.prisma, userId, months),
+    );
     return reply.send({ points });
   });
 

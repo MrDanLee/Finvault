@@ -5,6 +5,7 @@ import { notify } from '../realtime/notifier.js';
 import { emitToUser } from '../realtime/emit.js';
 import { buildSecurityAlertEmail } from '../services/mailer.js';
 import { ruleFires, alertMessage } from '../services/alert.service.js';
+import { invalidateUserStats } from '../cache/keys.js';
 
 /**
  * Suscriptores a los eventos internos. Aquí vive la lógica que reacciona a lo
@@ -48,7 +49,7 @@ export const eventSubscribersPlugin = fp((fastify, _opts, done) => {
   eventBus.on('transaction.created', ({ userId }) => {
     emitToUser(fastify.io, userId, 'data:invalidate', { resource: 'transactions' });
     emitToUser(fastify.io, userId, 'data:invalidate', { resource: 'accounts' });
-    void fastify.cache.delByPrefix(`stats:${userId}:`);
+    void invalidateUserStats(fastify.cache, userId);
   });
 
   // Evaluación de las alertas que el propio usuario ha configurado.
