@@ -27,6 +27,7 @@ import {
 } from '../services/verification.service.js';
 import { sendMail, buildVerificationEmail, buildPasswordResetEmail } from '../services/mailer.js';
 import { hashPassword } from '../services/password.js';
+import { recordAudit, AuditAction } from '../services/audit.service.js';
 import { z } from 'zod';
 
 /**
@@ -47,6 +48,12 @@ export const authRoutes: FastifyPluginAsync = async (fastify) => {
 
     try {
       const user = await registerUser(fastify.prisma, fastify.env, parsed.data);
+      await recordAudit(fastify.prisma, fastify.log, {
+        userId: user.id,
+        action: AuditAction.USER_REGISTERED,
+        ip: request.ip,
+        userAgent: request.headers['user-agent'],
+      });
 
       // Enviar email de verificación (en dev solo se registra el enlace).
       const token = await createVerificationToken(fastify.prisma, user.id, 'EMAIL_VERIFICATION');
@@ -79,10 +86,22 @@ export const authRoutes: FastifyPluginAsync = async (fastify) => {
         ip: request.ip,
       });
       setRefreshCookie(reply, refresh.token, refresh.expiresAt);
+      await recordAudit(fastify.prisma, fastify.log, {
+        userId: user.id,
+        action: AuditAction.LOGIN_SUCCESS,
+        ip: request.ip,
+        userAgent: request.headers['user-agent'],
+      });
 
       return reply.send({ accessToken, user: toPublicUser(user) });
     } catch (err) {
       if (err instanceof InvalidCredentialsError) {
+        await recordAudit(fastify.prisma, fastify.log, {
+          action: AuditAction.LOGIN_FAILED,
+          metadata: { email: parsed.data.email },
+          ip: request.ip,
+          userAgent: request.headers['user-agent'],
+        });
         return reply.unauthorized(err.message);
       }
       throw err;
@@ -216,6 +235,12 @@ export const authRoutes: FastifyPluginAsync = async (fastify) => {
           data: { revokedAt: new Date() },
         }),
       ]);
+      await recordAudit(fastify.prisma, fastify.log, {
+        userId,
+        action: AuditAction.PASSWORD_RESET,
+        ip: request.ip,
+        userAgent: request.headers['user-agent'],
+      });
       return reply.send({ success: true });
     } catch (err) {
       if (err instanceof InvalidVerificationTokenError) {
@@ -237,6 +262,11 @@ export const authRoutes: FastifyPluginAsync = async (fastify) => {
       }
     }
     clearRefreshCookie(reply);
+    await recordAudit(fastify.prisma, fastify.log, {
+      action: AuditAction.LOGOUT,
+      ip: request.ip,
+      userAgent: request.headers['user-agent'],
+    });
     return reply.send({ success: true });
   });
 };
