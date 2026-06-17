@@ -40,6 +40,50 @@ async function fetchGoogleProfile(accessToken: string): Promise<OAuthProfile> {
   };
 }
 
+/** Perfil de GitHub (endpoints /user y /user/emails). */
+interface GitHubUser {
+  id: number;
+  name?: string | null;
+  login: string;
+  avatar_url?: string;
+}
+interface GitHubEmail {
+  email: string;
+  primary: boolean;
+  verified: boolean;
+}
+
+async function fetchGithubProfile(accessToken: string): Promise<OAuthProfile> {
+  const headers = {
+    Authorization: `Bearer ${accessToken}`,
+    'User-Agent': 'FinVault',
+    Accept: 'application/vnd.github+json',
+  };
+
+  const userRes = await fetch('https://api.github.com/user', { headers });
+  if (!userRes.ok) {
+    throw new Error('No se pudo obtener el perfil de GitHub');
+  }
+  const user = (await userRes.json()) as GitHubUser;
+
+  // El email puede ser privado: lo pedimos al endpoint de emails.
+  const emailsRes = await fetch('https://api.github.com/user/emails', { headers });
+  const emails = emailsRes.ok ? ((await emailsRes.json()) as GitHubEmail[]) : [];
+  const primary = emails.find((e) => e.primary && e.verified) ?? emails[0];
+  const email = primary?.email;
+  if (!email) {
+    throw new Error('GitHub no proporcionó un email verificado');
+  }
+
+  return {
+    provider: 'GITHUB',
+    providerAccountId: String(user.id),
+    email,
+    name: user.name ?? user.login,
+    avatarUrl: user.avatar_url ?? null,
+  };
+}
+
 /**
  * Tras el callback del proveedor: emite un refresh token (cookie httpOnly) y
  * redirige a la web. La web obtiene el access token llamando a /auth/refresh.
@@ -88,5 +132,32 @@ export const oauthPlugin = fp(async (fastify) => {
     });
 
     fastify.log.info('OAuth Google habilitado');
+  }
+
+  if (env.GITHUB_CLIENT_ID && env.GITHUB_CLIENT_SECRET) {
+    await fastify.register(oauth2, {
+      name: 'githubOAuth2',
+      scope: ['read:user', 'user:email'],
+      credentials: {
+        client: { id: env.GITHUB_CLIENT_ID, secret: env.GITHUB_CLIENT_SECRET },
+        auth: oauthConfigs.GITHUB_CONFIGURATION,
+      },
+      startRedirectPath: '/auth/oauth/github',
+      callbackUri: `${env.API_URL}/auth/oauth/github/callback`,
+    });
+
+    fastify.get('/auth/oauth/github/callback', async (request, reply) => {
+      const { token } =
+        await fastify.githubOAuth2!.getAccessTokenFromAuthorizationCodeFlow(request);
+      const profile = await fetchGithubProfile(token.access_token);
+      await completeOAuthLogin(
+        fastify,
+        profile,
+        { userAgent: request.headers['user-agent'], ip: request.ip },
+        reply,
+      );
+    });
+
+    fastify.log.info('OAuth GitHub habilitado');
   }
 });
