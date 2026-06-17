@@ -1,6 +1,7 @@
 import fp from 'fastify-plugin';
 import { eventBus } from './bus.js';
 import { periodWindow } from '../services/budget.service.js';
+import { notify } from '../realtime/notifier.js';
 
 /**
  * Suscriptores a los eventos internos. Aquí vive la lógica que reacciona a lo
@@ -39,26 +40,21 @@ export const eventSubscribersPlugin = fp((fastify, _opts, done) => {
 
   eventBus.on('budget.exceeded', async ({ userId, spentCents, limitCents }) => {
     log.warn({ userId, spentCents, limitCents }, 'Presupuesto excedido');
-    await prisma.notification.create({
-      data: {
-        userId,
-        type: 'BUDGET_ALERT',
-        priority: 'HIGH',
-        title: 'Presupuesto excedido',
-        message: 'Has superado el límite de un presupuesto este periodo.',
-      },
+    await notify(fastify, userId, {
+      type: 'BUDGET_ALERT',
+      priority: 'HIGH',
+      title: 'Presupuesto excedido',
+      message: 'Has superado el límite de un presupuesto este periodo.',
+      link: '/budgets',
     });
   });
 
   eventBus.on('goal.reached', async ({ userId, name }) => {
-    await prisma.notification.create({
-      data: {
-        userId,
-        type: 'GOAL_REACHED',
-        priority: 'NORMAL',
-        title: '¡Meta alcanzada! 🎉',
-        message: `Has alcanzado tu meta "${name}".`,
-      },
+    await notify(fastify, userId, {
+      type: 'GOAL_REACHED',
+      title: '¡Meta alcanzada! 🎉',
+      message: `Has alcanzado tu meta "${name}".`,
+      link: '/goals',
     });
   });
 
