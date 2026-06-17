@@ -1,16 +1,18 @@
 'use client';
 
 import Link from 'next/link';
-import { getSummary, getTransactions, getBudgets } from '@/lib/api/finance';
+import { getSummary, getTransactions, getBudgets, getMonthly } from '@/lib/api/finance';
 import { useAsync } from '@/hooks/use-async';
 import { money, date } from '@/lib/format';
 import { StatCard } from '@/components/ui/stat-card';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { MonthlyChart } from '@/components/charts/monthly-chart';
 
 export default function DashboardPage() {
   const summary = useAsync(getSummary, []);
   const txs = useAsync(() => getTransactions('?limit=5'), []);
   const budgets = useAsync(getBudgets, []);
+  const monthly = useAsync(() => getMonthly(6), []);
 
   return (
     <div className="space-y-6">
@@ -41,6 +43,19 @@ export default function DashboardPage() {
           value={summary.data ? money(summary.data.thisMonth.netCents) : '—'}
         />
       </div>
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-lg">Ingresos vs Gastos (6 meses)</CardTitle>
+        </CardHeader>
+        <CardContent>
+          {monthly.data ? (
+            <MonthlyChart data={monthly.data} />
+          ) : (
+            <p className="py-12 text-center text-sm text-muted-foreground">Cargando…</p>
+          )}
+        </CardContent>
+      </Card>
 
       <div className="grid gap-6 lg:grid-cols-2">
         <Card>
