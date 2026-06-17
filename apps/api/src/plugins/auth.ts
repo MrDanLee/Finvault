@@ -1,7 +1,7 @@
 import fp from 'fastify-plugin';
 import jwt from '@fastify/jwt';
 import cookie from '@fastify/cookie';
-import type { FastifyReply } from 'fastify';
+import type { FastifyReply, FastifyRequest } from 'fastify';
 
 /** Nombre de la cookie que transporta el refresh token. */
 export const REFRESH_COOKIE = 'finvault_rt';
@@ -40,20 +40,45 @@ export const authPlugin = fp(async (fastify) => {
     secret: fastify.env.JWT_ACCESS_SECRET,
   });
 
-  /**
-   * preHandler de autenticación: exige un access token válido en la cabecera
-   * `Authorization: Bearer <token>` y expone el usuario en `request.authUser`.
-   */
-  fastify.decorate('authenticate', async (request, reply) => {
+  /** Verifica el access token y rellena `request.authUser`. */
+  async function ensureAuthenticated(request: FastifyRequest): Promise<boolean> {
+    if (request.authUser) return true;
     try {
       await request.jwtVerify();
     } catch {
-      return reply.unauthorized('Token inválido o ausente');
+      return false;
     }
     request.authUser = {
       id: request.user.sub,
       email: request.user.email,
       role: request.user.role,
+    };
+    return true;
+  }
+
+  /**
+   * preHandler de autenticación: exige un access token válido en la cabecera
+   * `Authorization: Bearer <token>` y expone el usuario en `request.authUser`.
+   */
+  fastify.decorate('authenticate', async (request, reply) => {
+    if (!(await ensureAuthenticated(request))) {
+      return reply.unauthorized('Token inválido o ausente');
+    }
+  });
+
+  /**
+   * Genera un preHandler que exige estar autenticado Y tener uno de los roles
+   * indicados. Verifica QUÉ puede hacer el usuario (autorización), a diferencia
+   * de `authenticate` que solo verifica QUIÉN es.
+   */
+  fastify.decorate('authorize', (...roles) => {
+    return async (request, reply) => {
+      if (!(await ensureAuthenticated(request))) {
+        return reply.unauthorized('Token inválido o ausente');
+      }
+      if (!roles.includes(request.authUser!.role)) {
+        return reply.forbidden('No tienes permiso para esta acción');
+      }
     };
   });
 });
