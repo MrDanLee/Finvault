@@ -206,10 +206,29 @@ export function buildTransactionWhere(
   return where;
 }
 
+/** Codifica el cursor keyset (fecha + id) como string opaco para el cliente. */
+function encodeCursor(tx: Pick<Transaction, 'date' | 'id'>): string {
+  return Buffer.from(`${tx.date.toISOString()}|${tx.id}`).toString('base64url');
+}
+
+function decodeCursor(cursor: string): { date: Date; id: string } | null {
+  try {
+    const [iso, id] = Buffer.from(cursor, 'base64url').toString('utf8').split('|');
+    if (!iso || !id) return null;
+    const date = new Date(iso);
+    return Number.isNaN(date.getTime()) ? null : { date, id };
+  } catch {
+    return null;
+  }
+}
+
 /**
- * Lista transacciones con filtros y paginación por cursor (keyset).
- * La paginación por cursor es estable y eficiente incluso con millones de
- * filas, a diferencia de OFFSET. El cursor es el id de la última transacción.
+ * Lista transacciones con filtros y paginación por cursor (keyset / seek method).
+ *
+ * En vez de OFFSET (que recorre y descarta N filas, lento al avanzar), usamos la
+ * comparación compuesta `(date, id) < (cursorDate, cursorId)`. Apoyado en el
+ * índice `(userId, date, id)`, es igual de rápido en la página 1 que en la
+ * 10.000. El cursor es opaco (base64 de fecha+id).
  */
 export async function queryTransactions(
   prisma: PrismaClient,
@@ -218,17 +237,29 @@ export async function queryTransactions(
   limit: number,
   cursor?: string,
 ): Promise<{ items: Transaction[]; nextCursor: string | null }> {
-  const where = buildTransactionWhere(userId, filters);
+  const base = buildTransactionWhere(userId, filters);
+  const decoded = cursor ? decodeCursor(cursor) : null;
+  const where: Prisma.TransactionWhereInput = decoded
+    ? {
+        AND: [
+          base,
+          {
+            OR: [{ date: { lt: decoded.date } }, { date: decoded.date, id: { lt: decoded.id } }],
+          },
+        ],
+      }
+    : base;
+
   const rows = await prisma.transaction.findMany({
     where,
     orderBy: [{ date: 'desc' }, { id: 'desc' }],
     take: limit + 1,
-    ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
   });
 
   const hasMore = rows.length > limit;
   const items = hasMore ? rows.slice(0, limit) : rows;
-  const nextCursor = hasMore ? (items.at(-1)?.id ?? null) : null;
+  const last = items.at(-1);
+  const nextCursor = hasMore && last ? encodeCursor(last) : null;
   return { items, nextCursor };
 }
 
