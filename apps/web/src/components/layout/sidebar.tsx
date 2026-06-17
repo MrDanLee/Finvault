@@ -46,7 +46,7 @@ export function Sidebar() {
         <span aria-hidden>🏦</span>
         <span>FinVault</span>
       </div>
-      <nav className="flex-1 space-y-1 p-4">
+      <nav aria-label="Navegación principal" className="flex-1 space-y-1 p-4">
         {NAV_ITEMS.map(({ href, label, icon: Icon }) => {
           const active = pathname === href || pathname.startsWith(`${href}/`);
           return (
@@ -54,6 +54,7 @@ export function Sidebar() {
               key={href}
               href={href}
               onMouseEnter={() => prefetch(href)}
+              aria-current={active ? 'page' : undefined}
               className={cn(
                 'flex items-center gap-3 rounded-md px-3 py-2 text-sm font-medium transition-colors',
                 active
