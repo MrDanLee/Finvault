@@ -23,4 +23,6 @@ export const TEST_ENV: Env = {
   ENCRYPTION_KEY: '0'.repeat(64),
   WEB_URL: 'http://localhost:3000',
   API_URL: 'http://localhost:3001',
+  STRIPE_PRICE_PRO: 'price_test_pro',
+  STRIPE_PRICE_ENTERPRISE: 'price_test_enterprise',
 };

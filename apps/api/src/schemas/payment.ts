@@ -7,3 +7,8 @@ export const createPaymentSchema = z.object({
   paymentMethodId: z.string().optional(),
 });
 export type CreatePaymentBody = z.infer<typeof createPaymentSchema>;
+
+export const createSubscriptionSchema = z.object({
+  plan: z.enum(['PRO', 'ENTERPRISE']),
+});
+export type CreateSubscriptionBody = z.infer<typeof createSubscriptionSchema>;

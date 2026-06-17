@@ -90,6 +90,22 @@ enum PaymentStatus {
   CANCELED
 }
 
+enum SubscriptionPlan {
+  FREE
+  PRO
+  ENTERPRISE
+}
+
+enum SubscriptionStatus {
+  ACTIVE
+  TRIALING
+  PAST_DUE
+  CANCELED
+  INCOMPLETE
+  INCOMPLETE_EXPIRED
+  UNPAID
+}
+
 enum OAuthProvider {
   GOOGLE
   GITHUB
@@ -140,6 +156,7 @@ model User {
   alertRules         AlertRule[]
   paymentMethods     PaymentMethod[]
   payments           Payment[]
+  subscriptions      Subscription[]
 
   @@map("users")
 }
@@ -437,6 +454,25 @@ model Payment {
 
   @@index([userId])
   @@map("payments")
+}
+
+/// Suscripción del usuario a un plan de pago (gestionada en Stripe).
+model Subscription {
+  id                   String             @id @default(cuid())
+  userId               String
+  stripeSubscriptionId String             @unique
+  plan                 SubscriptionPlan
+  status               SubscriptionStatus
+  priceId              String?
+  currentPeriodEnd     DateTime?
+  cancelAtPeriodEnd    Boolean            @default(false)
+  createdAt            DateTime           @default(now())
+  updatedAt            DateTime           @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("subscriptions")
 }
 
 /// Notificación al usuario (en tiempo real en la fase 4).

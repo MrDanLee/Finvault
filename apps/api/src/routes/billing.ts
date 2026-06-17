@@ -9,7 +9,13 @@ import {
   toPaymentMethodDTO,
 } from '../services/billing/payment-method.service.js';
 import { createPayment, listPayments, toPaymentDTO } from '../services/billing/payment.service.js';
-import { createPaymentSchema } from '../schemas/payment.js';
+import {
+  createSubscription,
+  getActiveSubscription,
+  cancelSubscription,
+  toSubscriptionDTO,
+} from '../services/billing/subscription.service.js';
+import { createPaymentSchema, createSubscriptionSchema } from '../schemas/payment.js';
 
 export const billingRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.addHook('preHandler', fastify.authenticate);
@@ -83,6 +89,48 @@ export const billingRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.get('/billing/payments', async (request, reply) => {
     const payments = await listPayments(fastify.prisma, request.authUser!.id);
     return reply.send({ payments: payments.map((p) => toPaymentDTO(p)) });
+  });
+
+  // Crea una suscripción a un plan de pago.
+  fastify.post('/billing/subscription', async (request, reply) => {
+    const gw = billingOr503(reply);
+    if (!gw) return reply;
+    const parsed = createSubscriptionSchema.safeParse(request.body);
+    if (!parsed.success) return reply.badRequest('Plan inválido');
+    try {
+      const sub = await createSubscription(
+        fastify.prisma,
+        gw,
+        fastify.env,
+        request.authUser!.id,
+        parsed.data.plan,
+      );
+      return reply.code(201).send({ subscription: toSubscriptionDTO(sub) });
+    } catch (err) {
+      if (err instanceof BillingError)
+        return reply.code(err.statusCode).send({ message: err.message });
+      throw err;
+    }
+  });
+
+  // Suscripción vigente (o plan gratuito si no hay).
+  fastify.get('/billing/subscription', async (request, reply) => {
+    const sub = await getActiveSubscription(fastify.prisma, request.authUser!.id);
+    return reply.send({ subscription: sub ? toSubscriptionDTO(sub) : null });
+  });
+
+  // Cancela la suscripción al final del periodo.
+  fastify.delete('/billing/subscription', async (request, reply) => {
+    const gw = billingOr503(reply);
+    if (!gw) return reply;
+    try {
+      const sub = await cancelSubscription(fastify.prisma, gw, fastify.env, request.authUser!.id);
+      return reply.send({ subscription: toSubscriptionDTO(sub) });
+    } catch (err) {
+      if (err instanceof BillingError)
+        return reply.code(err.statusCode).send({ message: err.message });
+      throw err;
+    }
   });
 
   // Elimina (desvincula) un método de pago.
