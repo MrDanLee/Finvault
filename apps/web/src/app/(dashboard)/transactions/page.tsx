@@ -3,11 +3,11 @@
 import { useState, useEffect, useCallback } from 'react';
 import type { Transaction } from '@finvault/shared';
 import { getTransactions } from '@/lib/api/finance';
-import { money, date } from '@/lib/format';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Card, CardContent } from '@/components/ui/card';
 import { NewTransactionDialog } from '@/components/transactions/new-transaction-dialog';
+import { VirtualTransactionList } from '@/components/transactions/virtual-transaction-list';
 
 type TypeFilter = '' | 'INCOME' | 'EXPENSE' | 'TRANSFER';
 
@@ -88,28 +88,7 @@ export default function TransactionsPage() {
           {items.length === 0 && !loading && (
             <p className="p-6 text-center text-sm text-muted-foreground">No hay transacciones.</p>
           )}
-          <ul className="divide-y">
-            {items.map((t) => (
-              <li key={t.id} className="flex items-center justify-between px-4 py-3">
-                <div>
-                  <p className="text-sm font-medium">{t.description}</p>
-                  <p className="text-xs text-muted-foreground">{date(t.date)}</p>
-                </div>
-                <span
-                  className={
-                    t.type === 'INCOME'
-                      ? 'font-medium text-green-600'
-                      : t.type === 'EXPENSE'
-                        ? 'font-medium text-destructive'
-                        : 'font-medium text-muted-foreground'
-                  }
-                >
-                  {t.type === 'INCOME' ? '+' : t.type === 'EXPENSE' ? '-' : ''}
-                  {money(t.amountCents, t.currency)}
-                </span>
-              </li>
-            ))}
-          </ul>
+          {items.length > 0 && <VirtualTransactionList items={items} />}
         </CardContent>
       </Card>
 
