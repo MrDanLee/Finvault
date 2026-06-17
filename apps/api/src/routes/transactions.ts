@@ -14,6 +14,7 @@ import { z } from 'zod';
 import { NotFoundError } from '../services/account.service.js';
 import { createTransferSchema } from '../schemas/transfer.js';
 import { createTransfer, TransferError } from '../services/transfer.service.js';
+import { transactionsToCSV, transactionsToPDF } from '../services/export.service.js';
 
 /**
  * Endpoints de transacciones. Crear/editar/eliminar actualizan el saldo de la
@@ -55,6 +56,39 @@ export const transactionRoutes: FastifyPluginAsync = async (fastify) => {
       parsed.data.limit,
     );
     return reply.send({ transactions: results.map(toTransactionDTO) });
+  });
+
+  fastify.get('/transactions/export', async (request, reply) => {
+    const parsed = z
+      .object({ format: z.enum(['csv', 'pdf']).default('csv') })
+      .safeParse(request.query);
+    if (!parsed.success) return reply.badRequest('Formato inválido');
+
+    const userId = request.authUser!.id;
+    const txs = await fastify.prisma.transaction.findMany({
+      where: { userId },
+      orderBy: [{ date: 'desc' }, { id: 'desc' }],
+      take: 10000,
+    });
+    const categoryIds = txs.map((t) => t.categoryId).filter((id): id is string => id !== null);
+    const categories = await fastify.prisma.category.findMany({
+      where: { id: { in: categoryIds } },
+    });
+    const names = new Map(categories.map((c) => [c.id, c.name]));
+
+    if (parsed.data.format === 'pdf') {
+      const pdf = await transactionsToPDF(txs, names);
+      return reply
+        .header('Content-Type', 'application/pdf')
+        .header('Content-Disposition', 'attachment; filename="transacciones.pdf"')
+        .send(pdf);
+    }
+
+    const csv = transactionsToCSV(txs, names);
+    return reply
+      .header('Content-Type', 'text/csv; charset=utf-8')
+      .header('Content-Disposition', 'attachment; filename="transacciones.csv"')
+      .send(csv);
   });
 
   fastify.get('/transactions/:id', async (request, reply) => {
