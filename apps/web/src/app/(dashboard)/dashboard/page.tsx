@@ -7,7 +7,7 @@ import { useRealtimeEvent } from '@/lib/realtime';
 import { money, date } from '@/lib/format';
 import { StatCard } from '@/components/ui/stat-card';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { MonthlyChart } from '@/components/charts/monthly-chart';
+import { MonthlyChart } from '@/components/charts/lazy';
 
 export default function DashboardPage() {
   const summary = useAsync(getSummary, []);

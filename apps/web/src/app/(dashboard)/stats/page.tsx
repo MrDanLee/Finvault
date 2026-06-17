@@ -3,9 +3,7 @@
 import { getByCategory, getMonthly } from '@/lib/api/finance';
 import { useAsync } from '@/hooks/use-async';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { MonthlyChart } from '@/components/charts/monthly-chart';
-import { CategoryDonut } from '@/components/charts/category-donut';
-import { CategoryBar } from '@/components/charts/category-bar';
+import { MonthlyChart, CategoryDonut, CategoryBar } from '@/components/charts/lazy';
 
 export default function StatsPage() {
   const monthly = useAsync(() => getMonthly(12), []);
