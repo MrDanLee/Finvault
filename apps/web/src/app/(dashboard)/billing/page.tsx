@@ -17,6 +17,7 @@ import { money, date } from '@/lib/format';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { AddCardForm } from '@/components/billing/add-card-form';
+import { PaymentStatusBadge } from '@/components/billing/payment-status';
 
 const STATUS_LABELS: Record<string, string> = {
   ACTIVE: 'Activa',
@@ -26,15 +27,6 @@ const STATUS_LABELS: Record<string, string> = {
   INCOMPLETE: 'Incompleta',
   INCOMPLETE_EXPIRED: 'Expirada',
   UNPAID: 'Impagada',
-};
-
-const PAYMENT_STATUS: Record<string, { label: string; cls: string }> = {
-  SUCCEEDED: { label: 'Pagado', cls: 'text-green-600' },
-  PENDING: { label: 'Pendiente', cls: 'text-yellow-600' },
-  PROCESSING: { label: 'Procesando', cls: 'text-yellow-600' },
-  REQUIRES_ACTION: { label: 'Acción requerida', cls: 'text-yellow-600' },
-  FAILED: { label: 'Fallido', cls: 'text-destructive' },
-  CANCELED: { label: 'Cancelado', cls: 'text-muted-foreground' },
 };
 
 export default function BillingPage() {
@@ -173,26 +165,23 @@ export default function BillingPage() {
           {payments.data?.length === 0 && (
             <p className="text-sm text-muted-foreground">Aún no hay pagos.</p>
           )}
-          {payments.data?.map((p) => {
-            const s = PAYMENT_STATUS[p.status] ?? { label: p.status, cls: '' };
-            return (
-              <div
-                key={p.id}
-                className="flex items-center justify-between border-b py-2 last:border-0"
-              >
-                <div>
-                  <p className="text-sm font-medium">{p.description ?? 'Pago'}</p>
-                  <p className="text-xs text-muted-foreground">{date(p.createdAt)}</p>
-                </div>
-                <div className="text-right">
-                  <p className="text-sm font-medium">
-                    {money(p.amountCents, p.currency.toUpperCase())}
-                  </p>
-                  <p className={`text-xs ${s.cls}`}>{s.label}</p>
-                </div>
+          {payments.data?.map((p) => (
+            <div
+              key={p.id}
+              className="flex items-center justify-between border-b py-2 last:border-0"
+            >
+              <div>
+                <p className="text-sm font-medium">{p.description ?? 'Pago'}</p>
+                <p className="text-xs text-muted-foreground">{date(p.createdAt)}</p>
               </div>
-            );
-          })}
+              <div className="flex flex-col items-end gap-0.5">
+                <p className="text-sm font-medium">
+                  {money(p.amountCents, p.currency.toUpperCase())}
+                </p>
+                <PaymentStatusBadge status={p.status} />
+              </div>
+            </div>
+          ))}
         </CardContent>
       </Card>
     </div>
