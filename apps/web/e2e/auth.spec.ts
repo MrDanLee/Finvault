@@ -5,10 +5,11 @@ import { test, expect } from '@playwright/test';
  * usuario: visita la app, ve la pantalla de login y puede navegar a registro.
  */
 test.describe('Autenticación', () => {
-  test('la home redirige a login cuando no hay sesión', async ({ page }) => {
+  test('la landing muestra los CTA de acceso', async ({ page }) => {
     await page.goto('/');
-    await expect(page).toHaveURL(/\/login/);
-    await expect(page.getByRole('heading')).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+    await expect(page.getByRole('link', { name: /iniciar sesión/i })).toBeVisible();
+    await expect(page.getByRole('link', { name: /empezar gratis/i })).toBeVisible();
   });
 
   test('la página de login muestra el formulario', async ({ page }) => {
