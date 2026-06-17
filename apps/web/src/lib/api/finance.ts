@@ -111,9 +111,26 @@ export async function getBudgets(): Promise<BudgetStatus[]> {
   const { data } = await api.get<{ budgets: BudgetStatus[] }>('/budgets');
   return data.budgets;
 }
+export async function createBudget(input: {
+  categoryId: string;
+  limitCents: number;
+  period: 'WEEKLY' | 'MONTHLY' | 'YEARLY';
+}): Promise<BudgetStatus> {
+  const { data } = await api.post<{ budget: BudgetStatus }>('/budgets', input);
+  return data.budget;
+}
+
 export async function getGoals(): Promise<Goal[]> {
   const { data } = await api.get<{ goals: Goal[] }>('/goals');
   return data.goals;
+}
+export async function createGoal(input: {
+  name: string;
+  targetCents: number;
+  targetDate?: string;
+}): Promise<Goal> {
+  const { data } = await api.post<{ goal: Goal }>('/goals', input);
+  return data.goal;
 }
 export async function contributeGoal(id: string, amountCents: number): Promise<Goal> {
   const { data } = await api.post<{ goal: Goal }>(`/goals/${id}/contribute`, { amountCents });
