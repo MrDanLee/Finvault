@@ -1,5 +1,12 @@
 import fp from 'fastify-plugin';
 import { Server as SocketServer } from 'socket.io';
+import type { AccessTokenPayload } from '../services/token.service.js';
+import { userRoom } from './emit.js';
+
+/** Datos que asociamos a cada socket tras autenticarlo. */
+interface SocketData {
+  userId: string;
+}
 
 /**
  * Integra Socket.io con el servidor HTTP de Fastify.
@@ -21,8 +28,30 @@ export const socketPlugin = fp(
       pingTimeout: 20_000,
     });
 
+    // Middleware de autenticación: igual que las rutas HTTP, los WebSockets
+    // exigen un access token válido. El cliente lo envía en el handshake
+    // (`auth.token`). Si es inválido, rechazamos la conexión.
+    io.use((socket, next) => {
+      const token = socket.handshake.auth?.token as string | undefined;
+      if (!token) {
+        next(new Error('No autenticado'));
+        return;
+      }
+      try {
+        const payload = fastify.jwt.verify<AccessTokenPayload>(token);
+        (socket.data as SocketData).userId = payload.sub;
+        next();
+      } catch {
+        next(new Error('Token inválido'));
+      }
+    });
+
     io.on('connection', (socket) => {
-      fastify.log.debug({ socketId: socket.id }, 'Socket conectado');
+      const { userId } = socket.data as SocketData;
+      // Cada usuario tiene su propia "sala": así podemos enviarle eventos a él
+      // (y a todas sus pestañas/dispositivos) sin filtrarlos a otros usuarios.
+      void socket.join(userRoom(userId));
+      fastify.log.debug({ socketId: socket.id, userId }, 'Socket conectado');
       socket.on('disconnect', (reason) => {
         fastify.log.debug({ socketId: socket.id, reason }, 'Socket desconectado');
       });
