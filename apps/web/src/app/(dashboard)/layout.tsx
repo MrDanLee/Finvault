@@ -3,12 +3,14 @@ import { Header } from '@/components/layout/header';
 import { AuthGuard } from '@/components/auth/auth-guard';
 import { RealtimeProvider } from '@/lib/realtime';
 import { NotificationToaster } from '@/components/notifications/notification-toaster';
+import { CommandPalette } from '@/components/command-palette';
 
 export default function DashboardLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
     <AuthGuard>
       <RealtimeProvider>
         <NotificationToaster />
+        <CommandPalette />
         {/* Skip link: permite saltar la navegación con el teclado (WCAG 2.4.1). */}
         <a
           href="#main-content"
