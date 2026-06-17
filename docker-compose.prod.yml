@@ -1,0 +1,60 @@
+# Override de PRODUCCIÓN. Se usa junto al base:
+#   docker compose -f docker-compose.yml -f docker-compose.prod.yml --profile full up -d
+#
+# Endurece la configuración: límites de recursos, healthchecks de la app,
+# políticas de reinicio, rotación de logs y secretos vía env_file (.env.prod).
+
+services:
+  postgres:
+    # En producción la BD no se expone al host: solo accesible en la red interna.
+    ports: []
+    deploy:
+      resources:
+        limits: { cpus: '1.0', memory: 1G }
+    logging:
+      driver: json-file
+      options: { max-size: '10m', max-file: '3' }
+
+  redis:
+    ports: []
+    deploy:
+      resources:
+        limits: { cpus: '0.5', memory: 512M }
+    logging:
+      driver: json-file
+      options: { max-size: '10m', max-file: '3' }
+
+  api:
+    env_file:
+      - .env.prod
+    healthcheck:
+      test: ['CMD', 'wget', '-qO-', 'http://127.0.0.1:3001/health']
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+    deploy:
+      resources:
+        limits: { cpus: '1.0', memory: 768M }
+      restart_policy:
+        condition: on-failure
+        max_attempts: 3
+    logging:
+      driver: json-file
+      options: { max-size: '10m', max-file: '5' }
+
+  web:
+    env_file:
+      - .env.prod
+    healthcheck:
+      test: ['CMD', 'wget', '-qO-', 'http://127.0.0.1:3000/']
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+    deploy:
+      resources:
+        limits: { cpus: '1.0', memory: 512M }
+    logging:
+      driver: json-file
+      options: { max-size: '10m', max-file: '5' }
