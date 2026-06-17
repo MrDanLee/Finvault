@@ -69,16 +69,20 @@ export const transactionRoutes: FastifyPluginAsync = async (fastify) => {
     if (!parsed.success) return reply.badRequest('Formato inválido');
 
     const userId = request.authUser!.id;
-    const txs = await fastify.prisma.transaction.findMany({
+    // Eager loading: traemos la categoría en la MISMA query (JOIN) en vez de
+    // hacer una consulta extra por categoría (evita el problema N+1).
+    const rows = await fastify.prisma.transaction.findMany({
       where: { userId },
       orderBy: [{ date: 'desc' }, { id: 'desc' }],
       take: 10000,
+      include: { category: { select: { name: true } } },
     });
-    const categoryIds = txs.map((t) => t.categoryId).filter((id): id is string => id !== null);
-    const categories = await fastify.prisma.category.findMany({
-      where: { id: { in: categoryIds } },
-    });
-    const names = new Map(categories.map((c) => [c.id, c.name]));
+    const txs = rows.map(({ category: _category, ...tx }) => tx);
+    const names = new Map(
+      rows
+        .filter((r) => r.categoryId && r.category)
+        .map((r) => [r.categoryId as string, r.category!.name]),
+    );
 
     if (parsed.data.format === 'pdf') {
       const pdf = await transactionsToPDF(txs, names);
