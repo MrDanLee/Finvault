@@ -15,6 +15,13 @@ import {
   InvalidRefreshTokenError,
 } from '../services/token.service.js';
 import { setRefreshCookie, clearRefreshCookie, REFRESH_COOKIE } from '../plugins/auth.js';
+import {
+  createVerificationToken,
+  consumeVerificationToken,
+  InvalidVerificationTokenError,
+} from '../services/verification.service.js';
+import { sendMail, buildVerificationEmail } from '../services/mailer.js';
+import { z } from 'zod';
 
 /**
  * Rutas de autenticación.
@@ -31,6 +38,15 @@ export const authRoutes: FastifyPluginAsync = async (fastify) => {
 
     try {
       const user = await registerUser(fastify.prisma, fastify.env, parsed.data);
+
+      // Enviar email de verificación (en dev solo se registra el enlace).
+      const token = await createVerificationToken(fastify.prisma, user.id, 'EMAIL_VERIFICATION');
+      await sendMail(fastify.log, fastify.env, {
+        to: user.email,
+        subject: 'Verifica tu email · FinVault',
+        html: buildVerificationEmail(fastify.env.WEB_URL, token),
+      });
+
       return reply.code(201).send({ user: toPublicUser(user) });
     } catch (err) {
       if (err instanceof EmailAlreadyInUseError) {
@@ -105,6 +121,51 @@ export const authRoutes: FastifyPluginAsync = async (fastify) => {
     }
     return reply.send({ user: toPublicUser(user) });
   });
+
+  fastify.post('/auth/verify-email', async (request, reply) => {
+    const parsed = z.object({ token: z.string().min(1) }).safeParse(request.body);
+    if (!parsed.success) {
+      return reply.badRequest('Token requerido');
+    }
+    try {
+      const userId = await consumeVerificationToken(
+        fastify.prisma,
+        parsed.data.token,
+        'EMAIL_VERIFICATION',
+      );
+      await fastify.prisma.user.update({
+        where: { id: userId },
+        data: { emailVerified: true },
+      });
+      return reply.send({ success: true });
+    } catch (err) {
+      if (err instanceof InvalidVerificationTokenError) {
+        return reply.badRequest(err.message);
+      }
+      throw err;
+    }
+  });
+
+  fastify.post(
+    '/auth/verify-email/resend',
+    { preHandler: fastify.authenticate },
+    async (request, reply) => {
+      const user = await fastify.prisma.user.findUnique({ where: { id: request.authUser!.id } });
+      if (!user) {
+        return reply.unauthorized();
+      }
+      if (user.emailVerified) {
+        return reply.send({ success: true, alreadyVerified: true });
+      }
+      const token = await createVerificationToken(fastify.prisma, user.id, 'EMAIL_VERIFICATION');
+      await sendMail(fastify.log, fastify.env, {
+        to: user.email,
+        subject: 'Verifica tu email · FinVault',
+        html: buildVerificationEmail(fastify.env.WEB_URL, token),
+      });
+      return reply.send({ success: true });
+    },
+  );
 
   fastify.post('/auth/logout', async (request, reply) => {
     const signed = request.cookies[REFRESH_COOKIE];
