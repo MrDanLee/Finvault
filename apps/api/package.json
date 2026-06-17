@@ -24,6 +24,7 @@
     "schema": "prisma/schema.prisma"
   },
   "dependencies": {
+    "@fastify/compress": "^9.0.0",
     "@fastify/cookie": "^11.0.2",
     "@fastify/cors": "^10.0.1",
     "@fastify/helmet": "^12.0.1",
