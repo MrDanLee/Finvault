@@ -58,6 +58,16 @@ export const authRoutes: FastifyPluginAsync = async (fastify) => {
     }
   });
 
+  fastify.get('/auth/me', { preHandler: fastify.authenticate }, async (request, reply) => {
+    const user = await fastify.prisma.user.findUnique({
+      where: { id: request.authUser!.id },
+    });
+    if (!user) {
+      return reply.unauthorized('Usuario no encontrado');
+    }
+    return reply.send({ user: toPublicUser(user) });
+  });
+
   fastify.post('/auth/logout', async (request, reply) => {
     const signed = request.cookies[REFRESH_COOKIE];
     if (signed) {

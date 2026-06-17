@@ -1,5 +1,7 @@
-import type { PrismaClient } from '@prisma/client';
+import type { PrismaClient, Role } from '@prisma/client';
+import type { preHandlerHookHandler } from 'fastify';
 import type { Env } from '../config/env.js';
+import type { AccessTokenPayload } from '../services/token.service.js';
 
 /**
  * Augmentación de tipos de Fastify: lo que decoramos en la instancia y en la
@@ -9,15 +11,26 @@ declare module 'fastify' {
   interface FastifyInstance {
     env: Env;
     prisma: PrismaClient;
+    /** preHandler que exige un access token válido. */
+    authenticate: preHandlerHookHandler;
+    /** Genera un preHandler que exige uno de los roles indicados. */
+    authorize: (...roles: Role[]) => preHandlerHookHandler;
   }
 
   interface FastifyRequest {
-    /** Usuario autenticado, presente tras pasar el middleware `authenticate`. */
+    /** Usuario autenticado, presente tras pasar el preHandler `authenticate`. */
     authUser?: {
       id: string;
       email: string;
-      role: 'USER' | 'ADMIN' | 'SUPER_ADMIN';
+      role: Role;
     };
+  }
+}
+
+declare module '@fastify/jwt' {
+  interface FastifyJWT {
+    payload: AccessTokenPayload;
+    user: AccessTokenPayload;
   }
 }
 

@@ -39,4 +39,21 @@ export const authPlugin = fp(async (fastify) => {
   await fastify.register(jwt, {
     secret: fastify.env.JWT_ACCESS_SECRET,
   });
+
+  /**
+   * preHandler de autenticación: exige un access token válido en la cabecera
+   * `Authorization: Bearer <token>` y expone el usuario en `request.authUser`.
+   */
+  fastify.decorate('authenticate', async (request, reply) => {
+    try {
+      await request.jwtVerify();
+    } catch {
+      return reply.unauthorized('Token inválido o ausente');
+    }
+    request.authUser = {
+      id: request.user.sub,
+      email: request.user.email,
+      role: request.user.role,
+    };
+  });
 });
