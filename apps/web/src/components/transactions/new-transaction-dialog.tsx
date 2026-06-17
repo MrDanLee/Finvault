@@ -2,24 +2,34 @@
 
 import { useState } from 'react';
 import { Plus } from 'lucide-react';
-import { createTransaction, getAccounts } from '@/lib/api/finance';
+import { createTransaction, getAccounts, getCategories } from '@/lib/api/finance';
 import { useAsync } from '@/hooks/use-async';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 
+function today(): string {
+  return new Date().toISOString().slice(0, 10);
+}
+
 /**
- * Diálogo para crear una transacción. Versión inicial: cuenta, tipo, importe y
- * descripción. (El selector de categoría y la fecha se añaden en el commit 56.)
+ * Diálogo para crear una transacción: cuenta, tipo, importe (en moneda, se
+ * convierte a centavos), categoría (filtrada por tipo), descripción y fecha.
+ * Si no se elige categoría, el backend intenta deducirla por la descripción.
  */
 export function NewTransactionDialog({ onCreated }: { onCreated: () => void }) {
   const [open, setOpen] = useState(false);
   const accounts = useAsync(getAccounts, []);
+  const categories = useAsync(getCategories, []);
   const [accountId, setAccountId] = useState('');
   const [type, setType] = useState<'INCOME' | 'EXPENSE'>('EXPENSE');
+  const [categoryId, setCategoryId] = useState('');
   const [amount, setAmount] = useState('');
   const [description, setDescription] = useState('');
+  const [txDate, setTxDate] = useState(today());
   const [submitting, setSubmitting] = useState(false);
+
+  const visibleCategories = (categories.data ?? []).filter((c) => c.type === type);
 
   async function submit() {
     const account = accountId || accounts.data?.[0]?.id;
@@ -31,10 +41,13 @@ export function NewTransactionDialog({ onCreated }: { onCreated: () => void }) {
         type,
         amountCents: Math.round(parseFloat(amount) * 100),
         description,
+        ...(categoryId ? { categoryId } : {}),
+        date: new Date(txDate).toISOString(),
       });
       setOpen(false);
       setAmount('');
       setDescription('');
+      setCategoryId('');
       onCreated();
     } finally {
       setSubmitting(false);
@@ -103,11 +116,37 @@ export function NewTransactionDialog({ onCreated }: { onCreated: () => void }) {
                 />
               </div>
               <div className="space-y-2">
+                <Label htmlFor="category">Categoría (opcional)</Label>
+                <select
+                  id="category"
+                  className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm"
+                  value={categoryId}
+                  onChange={(e) => setCategoryId(e.target.value)}
+                >
+                  <option value="">Automática</option>
+                  {visibleCategories.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.icon ? `${c.icon} ` : ''}
+                      {c.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div className="space-y-2">
                 <Label htmlFor="desc">Descripción</Label>
                 <Input
                   id="desc"
                   value={description}
                   onChange={(e) => setDescription(e.target.value)}
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="date">Fecha</Label>
+                <Input
+                  id="date"
+                  type="date"
+                  value={txDate}
+                  onChange={(e) => setTxDate(e.target.value)}
                 />
               </div>
               <div className="flex justify-end gap-2">
