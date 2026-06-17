@@ -1,6 +1,7 @@
 import type { PrismaClient, Role } from '@prisma/client';
 import type { preHandlerHookHandler } from 'fastify';
 import type { OAuth2Namespace } from '@fastify/oauth2';
+import type { Server as SocketServer } from 'socket.io';
 import type { Env } from '../config/env.js';
 import type { AccessTokenPayload } from '../services/token.service.js';
 
@@ -12,6 +13,8 @@ declare module 'fastify' {
   interface FastifyInstance {
     env: Env;
     prisma: PrismaClient;
+    /** Servidor de WebSockets (Socket.io) para eventos en tiempo real. */
+    io: SocketServer;
     /** preHandler que exige un access token válido. */
     authenticate: preHandlerHookHandler;
     /** Genera un preHandler que exige uno de los roles indicados. */
