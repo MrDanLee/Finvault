@@ -13,6 +13,7 @@ interface AuthContextValue {
   register: (name: string, email: string, password: string) => Promise<void>;
   logout: () => Promise<void>;
   setSession: (user: User, token: string) => void;
+  updateUser: (user: User) => void;
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -26,6 +27,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setAccessToken(token);
     setUser(nextUser);
   }, []);
+
+  const updateUser = useCallback((nextUser: User) => setUser(nextUser), []);
 
   // Al montar, intentamos restaurar la sesión con la cookie de refresh.
   useEffect(() => {
@@ -91,7 +94,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   return (
-    <AuthContext.Provider value={{ user, isLoading, isReady, login, register, logout, setSession }}>
+    <AuthContext.Provider
+      value={{ user, isLoading, isReady, login, register, logout, setSession, updateUser }}
+    >
       {children}
     </AuthContext.Provider>
   );

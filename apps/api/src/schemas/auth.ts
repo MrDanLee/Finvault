@@ -30,3 +30,13 @@ export const resetPasswordSchema = z.object({
   token: z.string().min(1),
   password: passwordSchema,
 });
+
+export const changePasswordSchema = z.object({
+  currentPassword: z.string().min(1),
+  newPassword: passwordSchema,
+});
+
+export const updateProfileSchema = z.object({
+  name: z.string().min(1).max(100).trim().optional(),
+  avatarUrl: z.string().url().max(2048).optional(),
+});

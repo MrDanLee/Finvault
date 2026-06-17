@@ -11,11 +11,14 @@ import type {
  * (fechas serializadas como ISO string, importes en centavos).
  */
 
+export type Role = 'USER' | 'ADMIN' | 'SUPER_ADMIN';
+
 export interface User {
   id: string;
   email: string;
   name: string | null;
   avatarUrl: string | null;
+  role: Role;
   emailVerified: boolean;
   createdAt: string;
 }
