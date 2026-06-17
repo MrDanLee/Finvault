@@ -4,120 +4,162 @@
 
 **Sistema Fintech de Pagos y Analíticas**
 
-_Plataforma de gestión financiera personal: cuentas, transacciones, presupuestos, metas de ahorro y pagos reales con Stripe._
+_Plataforma full-stack de gestión financiera: cuentas, transacciones, presupuestos, metas de ahorro, notificaciones en tiempo real y pagos reales con Stripe._
 
-[![CI](https://img.shields.io/badge/CI-pending-lightgrey)](#)
-[![License](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
+[![CI](https://github.com/finvault/finvault/actions/workflows/ci.yml/badge.svg)](https://github.com/finvault/finvault/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 [![TypeScript](https://img.shields.io/badge/TypeScript-strict-3178C6)](https://www.typescriptlang.org/)
+[![Tests](https://img.shields.io/badge/tests-139%20passing-success)](#-testing)
+[![PRs welcome](https://img.shields.io/badge/PRs-welcome-brightgreen)](CONTRIBUTING.md)
 
 </div>
 
 ---
 
+## ✨ Demo
+
+> 🎬 Vídeo y capturas en [`docs/demo/`](docs/demo/README.md).
+
+Una app fintech completa, desplegable y de nivel producción: tiempo real,
+pagos, observabilidad y rendimiento optimizado.
+
 ## 📖 Sobre el proyecto
 
-FinVault es una aplicación fintech full-stack construida con estándares de ingeniería de nivel senior.
-Permite a los usuarios gestionar cuentas bancarias, registrar y categorizar transacciones, definir
-presupuestos y metas de ahorro, recibir notificaciones en tiempo real y procesar pagos reales con Stripe.
+FinVault es una aplicación fintech construida con estándares de ingeniería senior,
+desarrollada en **150 commits** a lo largo de 8 fases. Un **monorepo** con
+frontend, backend y código compartido.
 
-Este repositorio es un **monorepo** que aloja el frontend, el backend y el código compartido.
+### Funcionalidades destacadas
+
+- 💰 **Cuentas y transacciones** con saldos atómicos (dinero en centavos) y
+  transferencias ACID.
+- 📊 **Analíticas**: dashboard, gráficas (Recharts), presupuestos, metas,
+  búsqueda full-text y exportación CSV/PDF.
+- ⚡ **Tiempo real**: WebSockets (Socket.io) + SSE, notificaciones en vivo,
+  toasts y actualización automática entre pestañas.
+- 🔐 **Seguridad bancaria**: JWT con rotación, OAuth, RBAC, cifrado AES-256,
+  rate limiting distribuido, headers OWASP, audit log.
+- 💳 **Stripe**: suscripciones, métodos de pago (Elements), webhooks firmados,
+  **idempotencia**, dunning y feature flags por plan.
+- 🚀 **Rendimiento**: caché multinivel (memoria + Redis), índices estratégicos,
+  keyset pagination, DataLoader, lazy loading, virtualización, PWA offline.
+- 📈 **Observabilidad**: logging estructurado, correlation IDs, Sentry, métricas
+  Prometheus, health/readiness probes.
+- ✨ **Toque final**: i18n (es/en), accesibilidad WCAG 2.1, command palette
+  (⌘K), landing page, onboarding, dark mode.
 
 ## 🧱 Stack tecnológico
 
-| Capa            | Tecnologías                                                        |
-| --------------- | ------------------------------------------------------------------ |
-| **Lenguaje**    | TypeScript (modo estricto)                                         |
-| **Frontend**    | Next.js 14+ (App Router), Tailwind CSS, shadcn/ui, Recharts        |
-| **Backend**     | Fastify, Prisma ORM, Pino                                          |
-| **Datos**       | PostgreSQL, Redis                                                  |
-| **Tiempo real** | Socket.io, Server-Sent Events                                     |
-| **Pagos**       | Stripe API                                                         |
-| **Infra**       | Docker, docker-compose, GitHub Actions                            |
-| **Calidad**     | ESLint, Prettier, Husky, commitlint, Vitest, Playwright           |
-| **Observab.**   | Sentry, logging estructurado, métricas Prometheus                 |
+| Capa            | Tecnologías                                                  |
+| --------------- | ------------------------------------------------------------ |
+| **Lenguaje**    | TypeScript (modo estricto)                                   |
+| **Frontend**    | Next.js 15 (App Router), Tailwind, shadcn/ui, Recharts, TanStack Query |
+| **Backend**     | Fastify, Prisma ORM, Pino, BullMQ                            |
+| **Datos**       | PostgreSQL, Redis                                            |
+| **Tiempo real** | Socket.io, Server-Sent Events                               |
+| **Pagos**       | Stripe (Subscriptions, Elements, Webhooks)                  |
+| **Infra**       | Docker multi-stage, docker-compose, GitHub Actions          |
+| **Calidad**     | ESLint, Prettier, Husky, commitlint, Vitest, Playwright     |
+| **Observab.**   | Sentry, Prometheus, logging estructurado                    |
 
 ## 📂 Arquitectura del monorepo
 
 ```
 finvault/
 ├── apps/
-│   ├── api/          # Backend Fastify + Prisma (API REST + WebSockets)
-│   └── web/          # Frontend Next.js 14 (App Router)
+│   ├── api/          # Backend Fastify + Prisma (REST + WebSockets + SSE)
+│   └── web/          # Frontend Next.js 15 (App Router, PWA)
 ├── packages/
-│   └── shared/       # Tipos y utilidades compartidas entre web y api
-├── docs/             # Documentación técnica y ADRs
-├── docker-compose.yml
-├── turbo.json        # Orquestación de tareas del monorepo
-└── package.json      # Workspace raíz
+│   └── shared/       # Tipos y utilidades compartidas (DRY end-to-end)
+├── docs/             # Arquitectura, performance, seguridad, ops, runbooks
+├── scripts/          # deploy, backup, restore, smoke
+├── docker-compose.yml · docker-compose.prod.yml
+└── turbo.json        # Orquestación de tareas del monorepo
 ```
+
+Decisiones técnicas y diagramas en [`docs/`](docs/) — destacan
+[`ARCHITECTURE.md`](docs/ARCHITECTURE.md), [performance](docs/performance/),
+[security](docs/security/security-assessment.md) y [runbooks](docs/ops/runbooks.md).
 
 ## 🚀 Cómo empezar
 
-### Requisitos previos
+### Requisitos
 
-- [Node.js](https://nodejs.org/) >= 20
-- [npm](https://www.npmjs.com/) >= 10
-- [Docker](https://www.docker.com/) y Docker Compose
+- Node.js ≥ 20 · npm ≥ 10 · Docker + Docker Compose
 
 ### Instalación
 
 ```bash
-# 1. Clonar el repositorio
 git clone https://github.com/<tu-usuario>/finvault.git
 cd finvault
-
-# 2. Instalar dependencias (workspaces)
 npm install
-
-# 3. Copiar y configurar variables de entorno
 cp .env.example .env
 
-# 4. Levantar PostgreSQL y Redis
-docker compose up -d postgres redis
-
-# 5. Aplicar migraciones y seeds
-npm run db:migrate
-npm run db:seed
-
-# 6. Arrancar en modo desarrollo (web + api)
-npm run dev
+docker compose up -d postgres redis   # dependencias
+npm run db:migrate && npm run db:seed # esquema + datos demo
+npm run dev                           # web + api
 ```
 
-| Servicio | URL                     |
-| -------- | ----------------------- |
-| Web      | http://localhost:3000   |
-| API      | http://localhost:3001   |
+| Servicio        | URL                          |
+| --------------- | ---------------------------- |
+| Web             | http://localhost:3000        |
+| API             | http://localhost:3001        |
+| API docs        | http://localhost:3001/docs   |
+| Métricas        | http://localhost:3001/metrics |
 
-## 🧪 Scripts principales
+O todo en contenedores: `docker compose --profile full up -d`.
 
-| Comando             | Descripción                                       |
-| ------------------- | ------------------------------------------------- |
-| `npm run dev`       | Arranca web y api en modo desarrollo              |
-| `npm run build`     | Compila todos los paquetes                        |
-| `npm run lint`      | Linter en todo el monorepo                        |
-| `npm run typecheck` | Verificación de tipos                             |
-| `npm run test`      | Ejecuta los tests con Vitest                      |
-| `npm run format`    | Formatea el código con Prettier                   |
+## 🧪 Testing
 
-## 🗺️ Roadmap
+```bash
+npm run test                              # toda la suite (Vitest)
+npm run test:coverage --workspace=@finvault/api  # con cobertura
+npm run test:e2e --workspace=@finvault/web       # E2E (Playwright)
+```
 
-El proyecto se construye en **150 commits** divididos en 8 fases. Ver el detalle en
-[`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
+139 tests (API 116 · Web 3 · Shared 20). Estrategia en
+[`docs/testing/coverage.md`](docs/testing/coverage.md).
 
-1. 🏗️ Cimientos del castillo — _Setup y fundaciones_ ← **fase actual**
-2. 🔐 El muro de seguridad — _Autenticación y autorización_
-3. 🏰 El corazón del sistema — _Lógica de negocio_
+## 🛠️ Scripts principales
+
+| Comando             | Descripción                          |
+| ------------------- | ------------------------------------ |
+| `npm run dev`       | Arranca web y api en desarrollo      |
+| `npm run build`     | Compila todos los paquetes           |
+| `npm run lint`      | Linter en todo el monorepo           |
+| `npm run typecheck` | Verificación de tipos                |
+| `npm run test`      | Tests con Vitest                     |
+| `npm run format`    | Formatea con Prettier                |
+
+## 🗺️ Las 8 fases
+
+1. 🏗️ Cimientos del castillo — _setup y fundaciones_
+2. 🔐 El muro de seguridad — _auth y autorización_
+3. 🏰 El corazón del sistema — _lógica de negocio_
 4. ⚡ Tiempo real y notificaciones
 5. 💳 Integración con Stripe
 6. 🚀 Rendimiento y escalabilidad
 7. 📊 Observabilidad y DevOps
 8. ✨ Toque final y lanzamiento
 
+## 🚢 Despliegue
+
+Vercel (web) + Railway/Fly.io (API) + Neon/Supabase (PostgreSQL) + Upstash
+(Redis). Guía completa en [`docs/ops/deployment.md`](docs/ops/deployment.md).
+Pipeline CI/CD con build de imágenes → staging → E2E → producción y rollback.
+
 ## 🤝 Contribuir
 
-Este proyecto usa [Conventional Commits](https://www.conventionalcommits.org/). Antes de cada commit
-se ejecutan automáticamente lint y formateo mediante Husky.
+Lee la [guía de contribución](CONTRIBUTING.md). Usamos
+[Conventional Commits](https://www.conventionalcommits.org/); Husky ejecuta lint,
+formateo y validación del mensaje antes de cada commit.
 
 ## 📄 Licencia
 
-Distribuido bajo licencia MIT. Ver [`LICENSE`](LICENSE).
+MIT — ver [LICENSE](LICENSE).
+
+<div align="center">
+
+_"No es sobre aprender 150 cosas. Es sobre construir UNA cosa extraordinaria, 150 veces mejor."_
+
+</div>
