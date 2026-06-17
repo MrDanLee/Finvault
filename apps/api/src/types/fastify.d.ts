@@ -4,6 +4,7 @@ import type { OAuth2Namespace } from '@fastify/oauth2';
 import type { Server as SocketServer } from 'socket.io';
 import type { Env } from '../config/env.js';
 import type { AccessTokenPayload } from '../services/token.service.js';
+import type { AppQueues } from '../plugins/queues.js';
 
 /**
  * Augmentación de tipos de Fastify: lo que decoramos en la instancia y en la
@@ -15,6 +16,8 @@ declare module 'fastify' {
     prisma: PrismaClient;
     /** Servidor de WebSockets (Socket.io) para eventos en tiempo real. */
     io: SocketServer;
+    /** Colas de trabajos en segundo plano (Bull). */
+    queues: AppQueues;
     /** preHandler que exige un access token válido. */
     authenticate: preHandlerHookHandler;
     /** Genera un preHandler que exige uno de los roles indicados. */

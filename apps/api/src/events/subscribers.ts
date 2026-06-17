@@ -2,6 +2,7 @@ import fp from 'fastify-plugin';
 import { eventBus } from './bus.js';
 import { periodWindow } from '../services/budget.service.js';
 import { notify } from '../realtime/notifier.js';
+import { buildSecurityAlertEmail } from '../services/mailer.js';
 
 /**
  * Suscriptores a los eventos internos. Aquí vive la lógica que reacciona a lo
@@ -47,6 +48,18 @@ export const eventSubscribersPlugin = fp((fastify, _opts, done) => {
       message: 'Has superado el límite de un presupuesto este periodo.',
       link: '/budgets',
     });
+    // Además del aviso en la app, enviamos un email (en cola, sin bloquear).
+    const user = await prisma.user.findUnique({ where: { id: userId }, select: { email: true } });
+    if (user) {
+      await fastify.queues.email.enqueue({
+        to: user.email,
+        subject: 'Has superado un presupuesto',
+        html: buildSecurityAlertEmail(
+          'Presupuesto excedido',
+          'Has superado el límite de uno de tus presupuestos este periodo. Revisa tus gastos en la app.',
+        ),
+      });
+    }
   });
 
   eventBus.on('goal.reached', async ({ userId, name }) => {
