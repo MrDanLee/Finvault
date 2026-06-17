@@ -10,7 +10,12 @@ generator client {
 
 datasource db {
   provider = "postgresql"
+  // URL "pooled": en producción apunta a PgBouncer (puerto 6432). Añade
+  // `?pgbouncer=true&connection_limit=N` para reutilizar conexiones.
   url      = env("DATABASE_URL")
+  // URL directa a PostgreSQL: la usan las migraciones (PgBouncer en modo
+  // transaction no soporta sentencias preparadas/DDL). En local = DATABASE_URL.
+  directUrl = env("DIRECT_URL")
 }
 
 // ============================================================
