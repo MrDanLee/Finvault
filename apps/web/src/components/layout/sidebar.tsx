@@ -2,6 +2,8 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
+import { useQueryClient } from '@tanstack/react-query';
+import { getAccounts } from '@/lib/api/finance';
 import {
   LayoutDashboard,
   ArrowLeftRight,
@@ -27,6 +29,16 @@ const NAV_ITEMS = [
 
 export function Sidebar() {
   const pathname = usePathname();
+  const queryClient = useQueryClient();
+
+  // Prefetch de DATOS al pasar el ratón: cuando el usuario "apunta" a una
+  // sección, precargamos su query para que al hacer click ya esté lista.
+  // (Next.js ya prefetchea el JS de la ruta; esto adelanta también los datos.)
+  function prefetch(href: string) {
+    if (href === '/accounts') {
+      void queryClient.prefetchQuery({ queryKey: ['accounts'], queryFn: getAccounts });
+    }
+  }
 
   return (
     <aside className="hidden w-64 shrink-0 border-r bg-card md:flex md:flex-col">
@@ -41,6 +53,7 @@ export function Sidebar() {
             <Link
               key={href}
               href={href}
+              onMouseEnter={() => prefetch(href)}
               className={cn(
                 'flex items-center gap-3 rounded-md px-3 py-2 text-sm font-medium transition-colors',
                 active
