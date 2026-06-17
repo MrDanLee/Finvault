@@ -32,6 +32,7 @@ import { goalRoutes } from './routes/goals.js';
 import { notificationRoutes } from './routes/notifications.js';
 import { alertRoutes } from './routes/alerts.js';
 import { activityRoutes } from './routes/activity.js';
+import { flagRoutes } from './routes/flags.js';
 import { streamRoutes } from './routes/stream.js';
 import { billingRoutes } from './routes/billing.js';
 import { webhookRoutes } from './routes/webhooks.js';
@@ -114,6 +115,7 @@ export async function buildApp(env: Env, opts: BuildAppOptions = {}): Promise<Fa
   await app.register(notificationRoutes);
   await app.register(alertRoutes);
   await app.register(activityRoutes);
+  await app.register(flagRoutes);
   await app.register(streamRoutes);
   await app.register(billingRoutes);
   await app.register(webhookRoutes);
