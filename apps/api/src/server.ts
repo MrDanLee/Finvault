@@ -11,10 +11,32 @@ async function main(): Promise<void> {
   const env = loadEnv();
   const app = await buildApp(env);
 
+  // Apagado controlado: deja de aceptar conexiones nuevas pero TERMINA las que
+  // están en curso (Fastify `close` drena las peticiones activas y dispara los
+  // hooks onClose: BD, Redis, colas, sockets). Si tarda demasiado, forzamos la
+  // salida para no quedar colgados durante un deploy.
+  let shuttingDown = false;
+  const SHUTDOWN_TIMEOUT_MS = 10_000;
+
   const closeGracefully = async (signal: string): Promise<void> => {
+    if (shuttingDown) return;
+    shuttingDown = true;
     app.log.info(`Recibida señal ${signal}, cerrando servidor...`);
-    await app.close();
-    process.exit(0);
+
+    const forceExit = setTimeout(() => {
+      app.log.error('Cierre forzado: se agotó el tiempo de apagado');
+      process.exit(1);
+    }, SHUTDOWN_TIMEOUT_MS);
+    forceExit.unref();
+
+    try {
+      await app.close();
+      clearTimeout(forceExit);
+      process.exit(0);
+    } catch (err) {
+      app.log.error(err, 'Error durante el apagado');
+      process.exit(1);
+    }
   };
 
   process.on('SIGINT', () => void closeGracefully('SIGINT'));
