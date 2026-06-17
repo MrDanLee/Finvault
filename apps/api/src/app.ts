@@ -7,6 +7,7 @@ import { requestIdPlugin } from './plugins/request-id.js';
 import { sentryPlugin } from './plugins/sentry.js';
 import { metricsPlugin } from './plugins/metrics.js';
 import { apiVersionPlugin } from './plugins/api-version.js';
+import { swaggerPlugin } from './plugins/swagger.js';
 import { prismaPlugin } from './plugins/prisma.js';
 import { rateLimitPlugin } from './plugins/rate-limit.js';
 import { securityPlugin } from './plugins/security.js';
@@ -101,6 +102,8 @@ export async function buildApp(env: Env, opts: BuildAppOptions = {}): Promise<Fa
   await app.register(billingPlugin, opts.billing !== undefined ? { gateway: opts.billing } : {});
   await app.register(socketPlugin);
   await app.register(eventSubscribersPlugin);
+  // Swagger debe ir antes de las rutas para recolectar sus esquemas.
+  await app.register(swaggerPlugin);
 
   // Rutas
   await app.register(healthRoutes);
