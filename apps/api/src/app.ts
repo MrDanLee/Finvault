@@ -6,6 +6,7 @@ import { compressPlugin } from './plugins/compress.js';
 import { requestIdPlugin } from './plugins/request-id.js';
 import { sentryPlugin } from './plugins/sentry.js';
 import { metricsPlugin } from './plugins/metrics.js';
+import { apiVersionPlugin } from './plugins/api-version.js';
 import { prismaPlugin } from './plugins/prisma.js';
 import { rateLimitPlugin } from './plugins/rate-limit.js';
 import { securityPlugin } from './plugins/security.js';
@@ -86,6 +87,7 @@ export async function buildApp(env: Env, opts: BuildAppOptions = {}): Promise<Fa
   await app.register(sentryPlugin);
   await app.register(requestIdPlugin);
   await app.register(metricsPlugin);
+  await app.register(apiVersionPlugin);
   await app.register(compressPlugin);
   await app.register(securityPlugin);
   await app.register(rateLimitPlugin);
