@@ -18,7 +18,22 @@ function today(): string {
  * convierte a centavos), categoría (filtrada por tipo), descripción y fecha.
  * Si no se elige categoría, el backend intenta deducirla por la descripción.
  */
-export function NewTransactionDialog({ onCreated }: { onCreated: () => void }) {
+interface NewTransactionDialogProps {
+  onCreated: () => void;
+  /** Optimistic UI: se llama con un id temporal y los datos antes de la API. */
+  onMutate?: (temp: {
+    id: string;
+    type: 'INCOME' | 'EXPENSE';
+    amountCents: number;
+    description: string;
+    date: string;
+    currency: string;
+  }) => void;
+  /** Rollback: se llama si la API falla, con el id temporal a revertir. */
+  onError?: (tempId: string) => void;
+}
+
+export function NewTransactionDialog({ onCreated, onMutate, onError }: NewTransactionDialogProps) {
   const [open, setOpen] = useState(false);
   const accounts = useAsync(getAccounts, []);
   const categories = useAsync(getCategories, []);
@@ -36,22 +51,30 @@ export function NewTransactionDialog({ onCreated }: { onCreated: () => void }) {
     const account = accountId || accounts.data?.[0]?.id;
     if (!account || !amount || !description) return;
     setSubmitting(true);
+    const amountCents = Math.round(parseFloat(amount) * 100);
+    const isoDate = new Date(txDate).toISOString();
+    // Optimistic UI: mostramos la transacción YA, sin esperar al servidor.
+    const tempId = `temp_${Date.now()}`;
+    onMutate?.({ id: tempId, type, amountCents, description, date: isoDate, currency: 'USD' });
+    setOpen(false);
+    const snapshot = { amount, description, categoryId };
+    setAmount('');
+    setDescription('');
+    setCategoryId('');
     try {
       await createTransaction({
         accountId: account,
         type,
-        amountCents: Math.round(parseFloat(amount) * 100),
-        description,
-        ...(categoryId ? { categoryId } : {}),
-        date: new Date(txDate).toISOString(),
+        amountCents,
+        description: snapshot.description,
+        ...(snapshot.categoryId ? { categoryId: snapshot.categoryId } : {}),
+        date: isoDate,
       });
-      setOpen(false);
-      setAmount('');
-      setDescription('');
-      setCategoryId('');
       toast.success('Transacción creada');
       onCreated();
     } catch {
+      // Rollback: revertimos la inserción optimista.
+      onError?.(tempId);
       toast.error('No se pudo crear la transacción');
     } finally {
       setSubmitting(false);

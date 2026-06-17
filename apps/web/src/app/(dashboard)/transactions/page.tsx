@@ -55,7 +55,11 @@ export default function TransactionsPage() {
     <div className="space-y-6">
       <div className="flex items-center justify-between">
         <h1 className="text-2xl font-bold">Transacciones</h1>
-        <NewTransactionDialog onCreated={() => void load(true)} />
+        <NewTransactionDialog
+          onCreated={() => void load(true)}
+          onMutate={(temp) => setItems((prev) => [{ ...temp } as Transaction, ...prev])}
+          onError={(tempId) => setItems((prev) => prev.filter((t) => t.id !== tempId))}
+        />
       </div>
 
       <div className="flex flex-wrap gap-3">
