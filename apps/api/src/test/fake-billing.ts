@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import type {
   BillingGateway,
   GatewayPaymentMethod,
@@ -25,8 +26,9 @@ export interface FakeBilling extends BillingGateway {
 }
 
 export function createFakeBilling(): FakeBilling {
-  let seq = 0;
-  const id = (prefix: string) => `${prefix}_${(++seq).toString().padStart(6, '0')}`;
+  // IDs globalmente únicos (como en Stripe), para no colisionar entre ejecuciones
+  // de test que comparten la misma base de datos.
+  const id = (prefix: string) => `${prefix}_${randomUUID().replace(/-/g, '').slice(0, 16)}`;
 
   const customers = new Set<string>();
   const paymentMethods = new Map<string, GatewayPaymentMethod[]>();

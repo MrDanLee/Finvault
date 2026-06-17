@@ -129,6 +129,7 @@ model User {
   auditLogs          AuditLog[]
   recurringTxns      RecurringTransaction[]
   alertRules         AlertRule[]
+  paymentMethods     PaymentMethod[]
 
   @@map("users")
 }
@@ -386,6 +387,26 @@ model Card {
 
   @@index([accountId])
   @@map("cards")
+}
+
+/// Método de pago del usuario. Solo guardamos una referencia (token) y datos no
+/// sensibles: el número de tarjeta nunca pasa por nuestros servidores (lo maneja
+/// Stripe → PCI compliance).
+model PaymentMethod {
+  id                    String   @id @default(cuid())
+  userId                String
+  stripePaymentMethodId String   @unique
+  brand                 String
+  last4                 String   @db.Char(4)
+  expMonth              Int
+  expYear               Int
+  isDefault             Boolean  @default(false)
+  createdAt             DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("payment_methods")
 }
 
 /// Notificación al usuario (en tiempo real en la fase 4).
