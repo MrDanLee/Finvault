@@ -1,12 +1,19 @@
 import type { PrismaClient, User } from '@prisma/client';
 import type { Env } from '../config/env.js';
-import type { RegisterInput } from '../schemas/auth.js';
-import { hashPassword } from './password.js';
+import type { RegisterInput, LoginInput } from '../schemas/auth.js';
+import { hashPassword, verifyPassword } from './password.js';
 
 export class EmailAlreadyInUseError extends Error {
   constructor() {
     super('El email ya está registrado');
     this.name = 'EmailAlreadyInUseError';
+  }
+}
+
+export class InvalidCredentialsError extends Error {
+  constructor() {
+    super('Email o contraseña incorrectos');
+    this.name = 'InvalidCredentialsError';
   }
 }
 
@@ -33,6 +40,25 @@ export async function registerUser(
       name: input.name ?? null,
     },
   });
+}
+
+/**
+ * Verifica las credenciales y devuelve el usuario si son válidas.
+ * Lanza `InvalidCredentialsError` tanto si el email no existe como si la
+ * contraseña no coincide (no revelamos cuál de los dos falló).
+ */
+export async function loginUser(prisma: PrismaClient, input: LoginInput): Promise<User> {
+  const user = await prisma.user.findUnique({ where: { email: input.email } });
+  if (!user?.passwordHash) {
+    throw new InvalidCredentialsError();
+  }
+
+  const ok = await verifyPassword(input.password, user.passwordHash);
+  if (!ok) {
+    throw new InvalidCredentialsError();
+  }
+
+  return user;
 }
 
 /** Elimina campos sensibles antes de enviar un usuario al cliente. */

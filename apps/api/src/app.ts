@@ -2,6 +2,7 @@ import Fastify, { type FastifyInstance } from 'fastify';
 import sensible from '@fastify/sensible';
 import { buildLoggerOptions } from './utils/logger.js';
 import { prismaPlugin } from './plugins/prisma.js';
+import { authPlugin } from './plugins/auth.js';
 import { healthRoutes } from './routes/health.js';
 import { authRoutes } from './routes/auth.js';
 import type { Env } from './config/env.js';
@@ -25,6 +26,7 @@ export async function buildApp(env: Env): Promise<FastifyInstance> {
   // Plugins base
   await app.register(sensible);
   await app.register(prismaPlugin);
+  await app.register(authPlugin);
 
   // Rutas
   await app.register(healthRoutes);

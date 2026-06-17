@@ -1,10 +1,20 @@
 import type { FastifyPluginAsync } from 'fastify';
-import { registerSchema } from '../schemas/auth.js';
-import { registerUser, toPublicUser, EmailAlreadyInUseError } from '../services/auth.service.js';
+import { registerSchema, loginSchema } from '../schemas/auth.js';
+import {
+  registerUser,
+  loginUser,
+  toPublicUser,
+  EmailAlreadyInUseError,
+  InvalidCredentialsError,
+} from '../services/auth.service.js';
+import { signAccessToken, issueRefreshToken, hashToken } from '../services/token.service.js';
+import { setRefreshCookie, clearRefreshCookie, REFRESH_COOKIE } from '../plugins/auth.js';
 
 /**
  * Rutas de autenticación.
  *  - POST /auth/register → crea un usuario con contraseña hasheada.
+ *  - POST /auth/login    → emite access token (JSON) + refresh token (cookie).
+ *  - POST /auth/logout   → revoca el refresh token y borra la cookie.
  */
 export const authRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.post('/auth/register', async (request, reply) => {
@@ -22,5 +32,44 @@ export const authRoutes: FastifyPluginAsync = async (fastify) => {
       }
       throw err;
     }
+  });
+
+  fastify.post('/auth/login', async (request, reply) => {
+    const parsed = loginSchema.safeParse(request.body);
+    if (!parsed.success) {
+      return reply.badRequest('Credenciales inválidas');
+    }
+
+    try {
+      const user = await loginUser(fastify.prisma, parsed.data);
+      const accessToken = signAccessToken(fastify, user);
+      const refresh = await issueRefreshToken(fastify.prisma, fastify.env, user.id, {
+        userAgent: request.headers['user-agent'],
+        ip: request.ip,
+      });
+      setRefreshCookie(reply, refresh.token, refresh.expiresAt);
+
+      return reply.send({ accessToken, user: toPublicUser(user) });
+    } catch (err) {
+      if (err instanceof InvalidCredentialsError) {
+        return reply.unauthorized(err.message);
+      }
+      throw err;
+    }
+  });
+
+  fastify.post('/auth/logout', async (request, reply) => {
+    const signed = request.cookies[REFRESH_COOKIE];
+    if (signed) {
+      const unsigned = fastify.unsignCookie(signed);
+      if (unsigned.valid && unsigned.value) {
+        await fastify.prisma.refreshToken.updateMany({
+          where: { tokenHash: hashToken(unsigned.value), revokedAt: null },
+          data: { revokedAt: new Date() },
+        });
+      }
+    }
+    clearRefreshCookie(reply);
+    return reply.send({ success: true });
   });
 };
