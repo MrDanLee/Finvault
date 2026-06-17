@@ -1,5 +1,10 @@
 import type { FastifyPluginAsync } from 'fastify';
-import { registerSchema, loginSchema } from '../schemas/auth.js';
+import {
+  registerSchema,
+  loginSchema,
+  forgotPasswordSchema,
+  resetPasswordSchema,
+} from '../schemas/auth.js';
 import {
   registerUser,
   loginUser,
@@ -20,7 +25,8 @@ import {
   consumeVerificationToken,
   InvalidVerificationTokenError,
 } from '../services/verification.service.js';
-import { sendMail, buildVerificationEmail } from '../services/mailer.js';
+import { sendMail, buildVerificationEmail, buildPasswordResetEmail } from '../services/mailer.js';
+import { hashPassword } from '../services/password.js';
 import { z } from 'zod';
 
 /**
@@ -166,6 +172,55 @@ export const authRoutes: FastifyPluginAsync = async (fastify) => {
       return reply.send({ success: true });
     },
   );
+
+  fastify.post('/auth/forgot-password', async (request, reply) => {
+    const parsed = forgotPasswordSchema.safeParse(request.body);
+    if (!parsed.success) {
+      return reply.badRequest('Email inválido');
+    }
+
+    const user = await fastify.prisma.user.findUnique({ where: { email: parsed.data.email } });
+    // Respondemos siempre igual para no revelar si el email existe.
+    if (user) {
+      const token = await createVerificationToken(fastify.prisma, user.id, 'PASSWORD_RESET');
+      await sendMail(fastify.log, fastify.env, {
+        to: user.email,
+        subject: 'Restablece tu contraseña · FinVault',
+        html: buildPasswordResetEmail(fastify.env.WEB_URL, token),
+      });
+    }
+    return reply.send({ success: true });
+  });
+
+  fastify.post('/auth/reset-password', async (request, reply) => {
+    const parsed = resetPasswordSchema.safeParse(request.body);
+    if (!parsed.success) {
+      return reply.badRequest(parsed.error.issues.map((i) => i.message).join(', '));
+    }
+
+    try {
+      const userId = await consumeVerificationToken(
+        fastify.prisma,
+        parsed.data.token,
+        'PASSWORD_RESET',
+      );
+      const passwordHash = await hashPassword(parsed.data.password, fastify.env.BCRYPT_ROUNDS);
+      await fastify.prisma.$transaction([
+        fastify.prisma.user.update({ where: { id: userId }, data: { passwordHash } }),
+        // Por seguridad, invalidamos todas las sesiones activas.
+        fastify.prisma.refreshToken.updateMany({
+          where: { userId, revokedAt: null },
+          data: { revokedAt: new Date() },
+        }),
+      ]);
+      return reply.send({ success: true });
+    } catch (err) {
+      if (err instanceof InvalidVerificationTokenError) {
+        return reply.badRequest(err.message);
+      }
+      throw err;
+    }
+  });
 
   fastify.post('/auth/logout', async (request, reply) => {
     const signed = request.cookies[REFRESH_COOKIE];
