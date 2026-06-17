@@ -39,6 +39,8 @@ export const rateLimitPlugin = fp(async (fastify) => {
     timeWindow: '1 minute',
     ...(redis?.status === 'ready' ? { redis } : {}),
     nameSpace: 'finvault-rl:',
+    // En tests desactivamos el límite para no interferir con la batería de pruebas.
+    ...(useRedis ? {} : { allowList: () => true }),
   });
 
   if (redis) {
