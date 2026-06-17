@@ -1,5 +1,6 @@
 import { Bell, UserCircle } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { ThemeToggle } from '@/components/layout/theme-toggle';
 
 export function Header() {
   return (
@@ -7,6 +8,7 @@ export function Header() {
       <div className="text-sm text-muted-foreground md:hidden">🏦 FinVault</div>
       <div className="flex-1" />
       <div className="flex items-center gap-2">
+        <ThemeToggle />
         <Button variant="ghost" size="icon" aria-label="Notificaciones">
           <Bell className="h-5 w-5" />
         </Button>
