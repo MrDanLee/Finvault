@@ -7,7 +7,13 @@ import {
   EmailAlreadyInUseError,
   InvalidCredentialsError,
 } from '../services/auth.service.js';
-import { signAccessToken, issueRefreshToken, hashToken } from '../services/token.service.js';
+import {
+  signAccessToken,
+  issueRefreshToken,
+  hashToken,
+  rotateRefreshToken,
+  InvalidRefreshTokenError,
+} from '../services/token.service.js';
 import { setRefreshCookie, clearRefreshCookie, REFRESH_COOKIE } from '../plugins/auth.js';
 
 /**
@@ -52,6 +58,38 @@ export const authRoutes: FastifyPluginAsync = async (fastify) => {
       return reply.send({ accessToken, user: toPublicUser(user) });
     } catch (err) {
       if (err instanceof InvalidCredentialsError) {
+        return reply.unauthorized(err.message);
+      }
+      throw err;
+    }
+  });
+
+  fastify.post('/auth/refresh', async (request, reply) => {
+    const signed = request.cookies[REFRESH_COOKIE];
+    if (!signed) {
+      return reply.unauthorized('No hay refresh token');
+    }
+    const unsigned = fastify.unsignCookie(signed);
+    if (!unsigned.valid || !unsigned.value) {
+      return reply.unauthorized('Refresh token inválido');
+    }
+
+    try {
+      const { userId, refresh } = await rotateRefreshToken(
+        fastify.prisma,
+        fastify.env,
+        unsigned.value,
+        { userAgent: request.headers['user-agent'], ip: request.ip },
+      );
+      const user = await fastify.prisma.user.findUnique({ where: { id: userId } });
+      if (!user) {
+        return reply.unauthorized('Usuario no encontrado');
+      }
+      setRefreshCookie(reply, refresh.token, refresh.expiresAt);
+      return reply.send({ accessToken: signAccessToken(fastify, user), user: toPublicUser(user) });
+    } catch (err) {
+      if (err instanceof InvalidRefreshTokenError) {
+        clearRefreshCookie(reply);
         return reply.unauthorized(err.message);
       }
       throw err;
