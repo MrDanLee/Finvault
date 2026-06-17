@@ -13,7 +13,7 @@ export const statsRoutes: FastifyPluginAsync = async (fastify) => {
     // El resumen es caro (varias agregaciones) y se pide en cada carga del
     // dashboard: lo cacheamos 60s. Se invalida al crear/borrar transacciones.
     const summary = await fastify.cache.getOrSet(cacheKeys.statsSummary(userId), 60, () =>
-      dashboardSummary(fastify.prisma, userId),
+      dashboardSummary(fastify.prismaRead, userId),
     );
     return reply.send(summary);
   });
@@ -32,7 +32,8 @@ export const statsRoutes: FastifyPluginAsync = async (fastify) => {
     const start = parsed.data.from ?? startOfMonth(now);
     const end = parsed.data.to ?? endOfMonth(now);
     const userId = request.authUser!.id;
-    const compute = () => categoryBreakdown(fastify.prisma, userId, parsed.data.type, start, end);
+    const compute = () =>
+      categoryBreakdown(fastify.prismaRead, userId, parsed.data.type, start, end);
     // Solo cacheamos el rango por defecto (mes actual); rangos a medida no.
     const isDefaultRange = !parsed.data.from && !parsed.data.to;
     const slices = isDefaultRange
@@ -54,7 +55,7 @@ export const statsRoutes: FastifyPluginAsync = async (fastify) => {
     const userId = request.authUser!.id;
     const months = parsed.data.months;
     const points = await fastify.cache.getOrSet(cacheKeys.statsMonthly(userId, months), 60, () =>
-      monthlyTrend(fastify.prisma, userId, months),
+      monthlyTrend(fastify.prismaRead, userId, months),
     );
     return reply.send({ points });
   });
@@ -64,7 +65,7 @@ export const statsRoutes: FastifyPluginAsync = async (fastify) => {
     '/stats/forecast',
     { preHandler: requireFeature(fastify, 'advancedAnalytics') },
     async (request, reply) => {
-      const summary = await dashboardSummary(fastify.prisma, request.authUser!.id);
+      const summary = await dashboardSummary(fastify.prismaRead, request.authUser!.id);
       const projectedMonthlyExpenseCents = summary.dailyAvgExpenseCents * 30;
       return reply.send({
         projectedMonthlyExpenseCents,

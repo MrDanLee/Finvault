@@ -16,6 +16,8 @@ declare module 'fastify' {
   interface FastifyInstance {
     env: Env;
     prisma: PrismaClient;
+    /** Cliente Prisma de solo lectura (réplica, o master si no hay réplica). */
+    prismaRead: PrismaClient;
     /** Servidor de WebSockets (Socket.io) para eventos en tiempo real. */
     io: SocketServer;
     /** Colas de trabajos en segundo plano (Bull). */
