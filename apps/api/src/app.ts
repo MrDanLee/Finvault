@@ -10,6 +10,7 @@ import { oauthPlugin } from './plugins/oauth.js';
 import { healthRoutes } from './routes/health.js';
 import { authRoutes } from './routes/auth.js';
 import { userRoutes } from './routes/users.js';
+import { accountRoutes } from './routes/accounts.js';
 import { adminRoutes } from './routes/admin.js';
 import type { Env } from './config/env.js';
 
@@ -42,6 +43,7 @@ export async function buildApp(env: Env): Promise<FastifyInstance> {
   await app.register(healthRoutes);
   await app.register(authRoutes);
   await app.register(userRoutes);
+  await app.register(accountRoutes);
   await app.register(adminRoutes);
 
   return app;
