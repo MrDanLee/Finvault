@@ -19,6 +19,8 @@ import {
   cancelSubscription,
   toSubscriptionDTO,
 } from '../services/billing/subscription.service.js';
+import { userFeatures } from '../services/billing/features.service.js';
+import { currentPlan } from '../services/billing/subscription.service.js';
 import { createPaymentSchema, createSubscriptionSchema } from '../schemas/payment.js';
 
 export const billingRoutes: FastifyPluginAsync = async (fastify) => {
@@ -138,6 +140,15 @@ export const billingRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.get('/billing/subscription', async (request, reply) => {
     const sub = await getActiveSubscription(fastify.prisma, request.authUser!.id);
     return reply.send({ subscription: sub ? toSubscriptionDTO(sub) : null });
+  });
+
+  // Plan efectivo y features desbloqueadas (las usa el frontend para mostrar/ocultar).
+  fastify.get('/billing/features', async (request, reply) => {
+    const [plan, features] = await Promise.all([
+      currentPlan(fastify.prisma, request.authUser!.id),
+      userFeatures(fastify.prisma, request.authUser!.id),
+    ]);
+    return reply.send({ plan, features });
   });
 
   // Cancela la suscripción al final del periodo.

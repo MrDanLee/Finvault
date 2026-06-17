@@ -2,6 +2,7 @@ import type { FastifyPluginAsync } from 'fastify';
 import { z } from 'zod';
 import { startOfMonth, endOfMonth } from '@finvault/shared';
 import { dashboardSummary, categoryBreakdown, monthlyTrend } from '../services/stats.service.js';
+import { requireFeature } from '../services/billing/features.service.js';
 
 export const statsRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.addHook('preHandler', fastify.authenticate);
@@ -48,4 +49,18 @@ export const statsRoutes: FastifyPluginAsync = async (fastify) => {
     const points = await monthlyTrend(fastify.prisma, request.authUser!.id, parsed.data.months);
     return reply.send({ points });
   });
+
+  // Proyección de gasto: función premium, solo para planes con analítica avanzada.
+  fastify.get(
+    '/stats/forecast',
+    { preHandler: requireFeature(fastify, 'advancedAnalytics') },
+    async (request, reply) => {
+      const summary = await dashboardSummary(fastify.prisma, request.authUser!.id);
+      const projectedMonthlyExpenseCents = summary.dailyAvgExpenseCents * 30;
+      return reply.send({
+        projectedMonthlyExpenseCents,
+        basedOnDailyAvgCents: summary.dailyAvgExpenseCents,
+      });
+    },
+  );
 };
