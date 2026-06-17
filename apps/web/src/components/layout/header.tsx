@@ -1,7 +1,6 @@
-import { Bell } from 'lucide-react';
-import { Button } from '@/components/ui/button';
 import { ThemeToggle } from '@/components/layout/theme-toggle';
 import { UserMenu } from '@/components/layout/user-menu';
+import { NotificationCenter } from '@/components/notifications/notification-center';
 
 export function Header() {
   return (
@@ -10,9 +9,7 @@ export function Header() {
       <div className="flex-1" />
       <div className="flex items-center gap-2">
         <ThemeToggle />
-        <Button variant="ghost" size="icon" aria-label="Notificaciones">
-          <Bell className="h-5 w-5" />
-        </Button>
+        <NotificationCenter />
         <UserMenu />
       </div>
     </header>
