@@ -6,9 +6,11 @@ import {
   deleteTransaction,
   getTransaction,
   queryTransactions,
+  fullTextSearch,
   toTransactionDTO,
 } from '../services/transaction.service.js';
 import { transactionQuerySchema } from '../schemas/transaction-query.js';
+import { z } from 'zod';
 import { NotFoundError } from '../services/account.service.js';
 import { createTransferSchema } from '../schemas/transfer.js';
 import { createTransfer, TransferError } from '../services/transfer.service.js';
@@ -34,6 +36,25 @@ export const transactionRoutes: FastifyPluginAsync = async (fastify) => {
       cursor,
     );
     return reply.send({ transactions: items.map(toTransactionDTO), nextCursor });
+  });
+
+  fastify.get('/transactions/search', async (request, reply) => {
+    const parsed = z
+      .object({
+        q: z.string().min(1).max(100),
+        limit: z.coerce.number().int().min(1).max(50).default(20),
+      })
+      .safeParse(request.query);
+    if (!parsed.success) {
+      return reply.badRequest('Parámetro de búsqueda inválido');
+    }
+    const results = await fullTextSearch(
+      fastify.prisma,
+      request.authUser!.id,
+      parsed.data.q,
+      parsed.data.limit,
+    );
+    return reply.send({ transactions: results.map(toTransactionDTO) });
   });
 
   fastify.get('/transactions/:id', async (request, reply) => {

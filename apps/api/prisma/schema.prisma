@@ -245,6 +245,9 @@ model Transaction {
   createdAt   DateTime        @default(now())
   updatedAt   DateTime        @updatedAt
 
+  /// Columna generada (tsvector) para búsqueda full-text; gestionada por SQL.
+  searchVector Unsupported("tsvector")? @map("search_vector")
+
   user     User             @relation(fields: [userId], references: [id], onDelete: Cascade)
   account  Account          @relation(fields: [accountId], references: [id], onDelete: Cascade)
   category Category?        @relation(fields: [categoryId], references: [id], onDelete: SetNull)
@@ -254,6 +257,7 @@ model Transaction {
   @@index([accountId])
   @@index([categoryId])
   @@index([transferId])
+  @@index([searchVector], type: Gin)
   @@map("transactions")
 }
 

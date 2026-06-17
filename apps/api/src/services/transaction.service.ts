@@ -1,4 +1,4 @@
-import type { Prisma, PrismaClient, Transaction, TransactionType } from '@prisma/client';
+import { Prisma, type PrismaClient, type Transaction, type TransactionType } from '@prisma/client';
 import type { Transaction as TransactionDTO } from '@finvault/shared';
 import { NotFoundError } from './account.service.js';
 import { suggestCategoryId } from './categorization.service.js';
@@ -230,4 +230,32 @@ export async function queryTransactions(
   const items = hasMore ? rows.slice(0, limit) : rows;
   const nextCursor = hasMore ? (items.at(-1)?.id ?? null) : null;
   return { items, nextCursor };
+}
+
+/**
+ * Búsqueda full-text sobre descripción y notas usando el índice GIN de
+ * PostgreSQL (columna generada `search_vector`). Ordena por relevancia
+ * (`ts_rank`). Mucho más potente y rápido que un LIKE con comodines.
+ */
+export async function fullTextSearch(
+  prisma: PrismaClient,
+  userId: string,
+  query: string,
+  limit: number,
+): Promise<Transaction[]> {
+  const ranked = await prisma.$queryRaw<{ id: string }[]>(Prisma.sql`
+    SELECT id
+    FROM "transactions"
+    WHERE "userId" = ${userId}
+      AND "search_vector" @@ plainto_tsquery('simple', ${query})
+    ORDER BY ts_rank("search_vector", plainto_tsquery('simple', ${query})) DESC
+    LIMIT ${limit}
+  `);
+
+  const ids = ranked.map((r) => r.id);
+  if (ids.length === 0) return [];
+
+  const rows = await prisma.transaction.findMany({ where: { id: { in: ids } } });
+  const byId = new Map(rows.map((r) => [r.id, r]));
+  return ids.map((id) => byId.get(id)).filter((tx): tx is Transaction => tx !== undefined);
 }
