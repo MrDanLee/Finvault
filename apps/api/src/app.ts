@@ -7,6 +7,7 @@ import { securityPlugin } from './plugins/security.js';
 import { sanitizePlugin } from './plugins/sanitize.js';
 import { authPlugin } from './plugins/auth.js';
 import { oauthPlugin } from './plugins/oauth.js';
+import { schedulerPlugin } from './plugins/scheduler.js';
 import { healthRoutes } from './routes/health.js';
 import { authRoutes } from './routes/auth.js';
 import { userRoutes } from './routes/users.js';
@@ -14,6 +15,7 @@ import { accountRoutes } from './routes/accounts.js';
 import { transactionRoutes } from './routes/transactions.js';
 import { categoryRoutes } from './routes/categories.js';
 import { tagRoutes } from './routes/tags.js';
+import { recurringRoutes } from './routes/recurring.js';
 import { adminRoutes } from './routes/admin.js';
 import type { Env } from './config/env.js';
 
@@ -41,6 +43,7 @@ export async function buildApp(env: Env): Promise<FastifyInstance> {
   await app.register(prismaPlugin);
   await app.register(authPlugin);
   await app.register(oauthPlugin);
+  await app.register(schedulerPlugin);
 
   // Rutas
   await app.register(healthRoutes);
@@ -50,6 +53,7 @@ export async function buildApp(env: Env): Promise<FastifyInstance> {
   await app.register(transactionRoutes);
   await app.register(categoryRoutes);
   await app.register(tagRoutes);
+  await app.register(recurringRoutes);
   await app.register(adminRoutes);
 
   return app;

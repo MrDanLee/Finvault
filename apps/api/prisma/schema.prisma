@@ -80,6 +80,13 @@ enum VerificationTokenType {
   PASSWORD_RESET
 }
 
+enum RecurrenceFrequency {
+  DAILY
+  WEEKLY
+  MONTHLY
+  YEARLY
+}
+
 // ============================================================
 // MODELOS
 // ============================================================
@@ -107,6 +114,7 @@ model User {
   verificationTokens VerificationToken[]
   oauthAccounts      OAuthAccount[]
   auditLogs          AuditLog[]
+  recurringTxns      RecurringTransaction[]
 
   @@map("users")
 }
@@ -197,9 +205,10 @@ model Account {
   createdAt    DateTime    @default(now())
   updatedAt    DateTime    @updatedAt
 
-  user         User          @relation(fields: [userId], references: [id], onDelete: Cascade)
-  transactions Transaction[]
-  cards        Card[]
+  user          User                   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  transactions  Transaction[]
+  cards         Card[]
+  recurringTxns RecurringTransaction[]
 
   @@index([userId])
   @@map("accounts")
@@ -259,6 +268,31 @@ model Transaction {
   @@index([transferId])
   @@index([searchVector], type: Gin)
   @@map("transactions")
+}
+
+/// Plantilla de transacción que se repite según una frecuencia.
+/// Un scheduler materializa las transacciones cuando `nextRun` llega.
+model RecurringTransaction {
+  id          String              @id @default(cuid())
+  userId      String
+  accountId   String
+  categoryId  String?
+  type        TransactionType
+  amountCents Int
+  description String
+  frequency   RecurrenceFrequency
+  nextRun     DateTime
+  lastRun     DateTime?
+  active      Boolean             @default(true)
+  createdAt   DateTime            @default(now())
+  updatedAt   DateTime            @updatedAt
+
+  user    User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  account Account  @relation(fields: [accountId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([active, nextRun])
+  @@map("recurring_transactions")
 }
 
 /// Etiqueta libre del usuario para clasificar transacciones (many-to-many).
