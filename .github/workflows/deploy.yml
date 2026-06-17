@@ -1,0 +1,92 @@
+name: Deploy
+
+# Pipeline de despliegue: se dispara al hacer push a main (tras pasar CI) o
+# manualmente. Construye y publica las imágenes Docker, despliega a staging,
+# verifica con E2E, y solo entonces despliega a producción (con aprobación).
+
+on:
+  workflow_run:
+    workflows: ['CI']
+    branches: [main]
+    types: [completed]
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  REGISTRY: ghcr.io
+  IMAGE_PREFIX: ${{ github.repository }}
+
+jobs:
+  build-images:
+    name: Build & push images
+    runs-on: ubuntu-latest
+    # Solo si el CI que lo disparó terminó en éxito.
+    if: ${{ github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success' }}
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      matrix:
+        app: [api, web]
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Log in to GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build and push ${{ matrix.app }}
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: apps/${{ matrix.app }}/Dockerfile
+          push: true
+          tags: |
+            ${{ env.REGISTRY }}/${{ env.IMAGE_PREFIX }}-${{ matrix.app }}:${{ github.sha }}
+            ${{ env.REGISTRY }}/${{ env.IMAGE_PREFIX }}-${{ matrix.app }}:latest
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+  deploy-staging:
+    name: Deploy to staging
+    needs: build-images
+    runs-on: ubuntu-latest
+    environment: staging
+    steps:
+      - uses: actions/checkout@v4
+      - name: Deploy
+        run: ./scripts/deploy.sh staging "${{ github.sha }}"
+      - name: Smoke test staging
+        run: ./scripts/smoke.sh "${{ vars.STAGING_URL }}"
+
+  e2e-staging:
+    name: E2E on staging
+    needs: deploy-staging
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20, cache: npm }
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - name: Run E2E against staging
+        run: npm run test:e2e --workspace=@finvault/web
+        env:
+          PLAYWRIGHT_BASE_URL: ${{ vars.STAGING_URL }}
+
+  deploy-production:
+    name: Deploy to production
+    needs: e2e-staging
+    runs-on: ubuntu-latest
+    # `environment: production` permite exigir aprobación manual en GitHub.
+    environment: production
+    steps:
+      - uses: actions/checkout@v4
+      - name: Deploy with rollback on failure
+        run: ./scripts/deploy.sh production "${{ github.sha }}"
