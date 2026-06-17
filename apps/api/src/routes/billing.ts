@@ -76,11 +76,15 @@ export const billingRoutes: FastifyPluginAsync = async (fastify) => {
     if (!parsed.success) {
       return reply.badRequest(parsed.error.issues.map((i) => i.message).join(', '));
     }
+    const idempotencyKey = request.headers['idempotency-key'];
     const { payment, clientSecret } = await createPayment(
       fastify.prisma,
       gw,
       request.authUser!.id,
-      parsed.data,
+      {
+        ...parsed.data,
+        ...(typeof idempotencyKey === 'string' ? { idempotencyKey } : {}),
+      },
     );
     return reply.code(201).send({ payment: toPaymentDTO(payment, clientSecret) });
   });
