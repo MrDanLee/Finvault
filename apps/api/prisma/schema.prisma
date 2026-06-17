@@ -111,6 +111,8 @@ model User {
   avatarUrl     String?
   role          Role     @default(USER)
   emailVerified Boolean  @default(false)
+  /// Id del cliente en Stripe (se crea de forma perezosa al primer uso de pagos).
+  stripeCustomerId String? @unique
   createdAt     DateTime @default(now())
   updatedAt     DateTime @updatedAt
 

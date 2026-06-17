@@ -28,6 +28,7 @@ import { notificationRoutes } from './routes/notifications.js';
 import { alertRoutes } from './routes/alerts.js';
 import { activityRoutes } from './routes/activity.js';
 import { streamRoutes } from './routes/stream.js';
+import { billingRoutes } from './routes/billing.js';
 import { adminRoutes } from './routes/admin.js';
 import type { Env } from './config/env.js';
 
@@ -78,6 +79,7 @@ export async function buildApp(env: Env): Promise<FastifyInstance> {
   await app.register(alertRoutes);
   await app.register(activityRoutes);
   await app.register(streamRoutes);
+  await app.register(billingRoutes);
   await app.register(adminRoutes);
 
   return app;
