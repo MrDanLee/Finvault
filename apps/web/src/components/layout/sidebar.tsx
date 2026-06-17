@@ -10,6 +10,7 @@ import {
   Target,
   BarChart3,
   BellRing,
+  CreditCard,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
@@ -21,6 +22,7 @@ const NAV_ITEMS = [
   { href: '/goals', label: 'Metas', icon: Target },
   { href: '/stats', label: 'Estadísticas', icon: BarChart3 },
   { href: '/alerts', label: 'Alertas', icon: BellRing },
+  { href: '/billing', label: 'Facturación', icon: CreditCard },
 ] as const;
 
 export function Sidebar() {
