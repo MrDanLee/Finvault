@@ -2,8 +2,8 @@
 
 import { useState } from 'react';
 import { Plus, Wallet } from 'lucide-react';
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { getAccounts, createAccount } from '@/lib/api/finance';
-import { useAsync } from '@/hooks/use-async';
 import { money } from '@/lib/format';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -19,29 +19,31 @@ const ACCOUNT_TYPES = [
 ];
 
 export default function AccountsPage() {
-  const accounts = useAsync(getAccounts, []);
+  const queryClient = useQueryClient();
+  const accounts = useQuery({ queryKey: ['accounts'], queryFn: getAccounts });
   const [open, setOpen] = useState(false);
   const [name, setName] = useState('');
   const [type, setType] = useState('CHECKING');
   const [balance, setBalance] = useState('');
-  const [submitting, setSubmitting] = useState(false);
 
-  async function submit() {
-    if (!name) return;
-    setSubmitting(true);
-    try {
-      await createAccount({
-        name,
-        type,
-        balanceCents: Math.round(parseFloat(balance || '0') * 100),
-      });
+  const createMutation = useMutation({
+    mutationFn: createAccount,
+    onSuccess: () => {
+      // Invalida la caché de cuentas → React Query las vuelve a pedir.
+      void queryClient.invalidateQueries({ queryKey: ['accounts'] });
       setOpen(false);
       setName('');
       setBalance('');
-      accounts.reload();
-    } finally {
-      setSubmitting(false);
-    }
+    },
+  });
+
+  function submit() {
+    if (!name) return;
+    createMutation.mutate({
+      name,
+      type,
+      balanceCents: Math.round(parseFloat(balance || '0') * 100),
+    });
   }
 
   return (
@@ -115,8 +117,8 @@ export default function AccountsPage() {
                 <Button variant="ghost" onClick={() => setOpen(false)}>
                   Cancelar
                 </Button>
-                <Button onClick={() => void submit()} disabled={submitting}>
-                  {submitting ? 'Guardando…' : 'Crear'}
+                <Button onClick={submit} disabled={createMutation.isPending}>
+                  {createMutation.isPending ? 'Guardando…' : 'Crear'}
                 </Button>
               </div>
             </div>
