@@ -9,6 +9,8 @@ import {
   toTransactionDTO,
 } from '../services/transaction.service.js';
 import { NotFoundError } from '../services/account.service.js';
+import { createTransferSchema } from '../schemas/transfer.js';
+import { createTransfer, TransferError } from '../services/transfer.service.js';
 
 /**
  * Endpoints de transacciones. Crear/editar/eliminar actualizan el saldo de la
@@ -43,6 +45,25 @@ export const transactionRoutes: FastifyPluginAsync = async (fastify) => {
       return reply.code(201).send({ transaction: toTransactionDTO(tx) });
     } catch (err) {
       if (err instanceof NotFoundError) return reply.notFound(err.message);
+      throw err;
+    }
+  });
+
+  fastify.post('/transfers', async (request, reply) => {
+    const parsed = createTransferSchema.safeParse(request.body);
+    if (!parsed.success) {
+      return reply.badRequest(parsed.error.issues.map((i) => i.message).join(', '));
+    }
+    try {
+      const result = await createTransfer(fastify.prisma, request.authUser!.id, parsed.data);
+      return reply.code(201).send({
+        transferId: result.transferId,
+        debit: toTransactionDTO(result.debit),
+        credit: toTransactionDTO(result.credit),
+      });
+    } catch (err) {
+      if (err instanceof NotFoundError) return reply.notFound(err.message);
+      if (err instanceof TransferError) return reply.badRequest(err.message);
       throw err;
     }
   });
