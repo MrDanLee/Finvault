@@ -29,6 +29,57 @@ function withGetOrSet(base: Omit<Cache, 'getOrSet'>): Cache {
   };
 }
 
+/**
+ * Caché de dos niveles (cache-aside multinivel):
+ *  - L1 en memoria del proceso (~1ms), TTL corto.
+ *  - L2 compartida (Redis, ~5ms), TTL completo.
+ *
+ * Lectura: si no está en L1, busca en L2 y rellena L1; si tampoco, va a la BD.
+ * Escritura/invalidación: se propaga a ambos niveles. L1 absorbe los picos de
+ * lecturas repetidas sin golpear Redis; L2 mantiene coherencia entre instancias.
+ */
+export function createTieredCache(l1: Cache, l2: Cache, l1TtlSeconds = 30): Cache {
+  return {
+    get: async <T>(key: string) => {
+      const hot = await l1.get<T>(key);
+      if (hot !== null) return hot;
+      const warm = await l2.get<T>(key);
+      if (warm !== null) await l1.set(key, warm, l1TtlSeconds);
+      return warm;
+    },
+    set: async (key, value, ttlSeconds) => {
+      await Promise.all([
+        l1.set(key, value, Math.min(ttlSeconds, l1TtlSeconds)),
+        l2.set(key, value, ttlSeconds),
+      ]);
+    },
+    del: async (key) => {
+      await Promise.all([l1.del(key), l2.del(key)]);
+    },
+    delByPrefix: async (prefix) => {
+      await Promise.all([l1.delByPrefix(prefix), l2.delByPrefix(prefix)]);
+    },
+    getOrSet: async (key, ttlSeconds, fn) => {
+      const hot = await l1.get<Awaited<ReturnType<typeof fn>>>(key);
+      if (hot !== null) return hot;
+      const warm = await l2.get<Awaited<ReturnType<typeof fn>>>(key);
+      if (warm !== null) {
+        await l1.set(key, warm, l1TtlSeconds);
+        return warm;
+      }
+      const fresh = await fn();
+      await Promise.all([
+        l1.set(key, fresh, Math.min(ttlSeconds, l1TtlSeconds)),
+        l2.set(key, fresh, ttlSeconds),
+      ]);
+      return fresh;
+    },
+    close: async () => {
+      await Promise.all([l1.close(), l2.close()]);
+    },
+  };
+}
+
 /** Caché en memoria del proceso, con expiración. Usada en tests (sin Redis). */
 export function createMemoryCache(): Cache {
   const store = new Map<string, { value: unknown; expiresAt: number }>();

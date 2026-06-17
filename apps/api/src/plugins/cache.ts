@@ -1,6 +1,11 @@
 import fp from 'fastify-plugin';
 import { Redis } from 'ioredis';
-import { createMemoryCache, createRedisCache, type Cache } from '../cache/cache.js';
+import {
+  createMemoryCache,
+  createRedisCache,
+  createTieredCache,
+  type Cache,
+} from '../cache/cache.js';
 
 /**
  * Decora la instancia con una caché (`fastify.cache`).
@@ -27,7 +32,8 @@ export const cachePlugin = fp(async (fastify) => {
     fastify.log.warn({ err }, 'Redis no disponible: la caché irá siempre a la BD');
   }
 
-  const cache: Cache = createRedisCache(redis);
+  // L1 (memoria, TTL corto) delante de L2 (Redis, compartida).
+  const cache: Cache = createTieredCache(createMemoryCache(), createRedisCache(redis));
   fastify.decorate('cache', cache);
 
   fastify.addHook('onClose', () => {
