@@ -64,6 +64,22 @@ enum NotificationPriority {
   HIGH
 }
 
+enum Role {
+  USER
+  ADMIN
+  SUPER_ADMIN
+}
+
+enum OAuthProvider {
+  GOOGLE
+  GITHUB
+}
+
+enum VerificationTokenType {
+  EMAIL_VERIFICATION
+  PASSWORD_RESET
+}
+
 // ============================================================
 // MODELOS
 // ============================================================
@@ -75,19 +91,98 @@ model User {
   passwordHash  String?
   name          String?
   avatarUrl     String?
+  role          Role     @default(USER)
   emailVerified Boolean  @default(false)
   createdAt     DateTime @default(now())
   updatedAt     DateTime @updatedAt
 
-  accounts      Account[]
-  categories    Category[]
-  transactions  Transaction[]
-  budgets       Budget[]
-  savingsGoals  SavingsGoal[]
-  tags          Tag[]
-  notifications Notification[]
+  accounts           Account[]
+  categories         Category[]
+  transactions       Transaction[]
+  budgets            Budget[]
+  savingsGoals       SavingsGoal[]
+  tags               Tag[]
+  notifications      Notification[]
+  refreshTokens      RefreshToken[]
+  verificationTokens VerificationToken[]
+  oauthAccounts      OAuthAccount[]
+  auditLogs          AuditLog[]
 
   @@map("users")
+}
+
+/// Refresh token con soporte de rotación y detección de reutilización.
+/// `familyId` agrupa la cadena de tokens emitidos a partir de un mismo login;
+/// si se reutiliza un token ya rotado, se revoca toda la familia.
+model RefreshToken {
+  id         String    @id @default(cuid())
+  userId     String
+  /// Hash SHA-256 del token; nunca se guarda el token en claro.
+  tokenHash  String    @unique
+  familyId   String
+  expiresAt  DateTime
+  revokedAt  DateTime?
+  /// Si se rotó, apunta al token que lo reemplazó (para auditoría).
+  replacedBy String?
+  userAgent  String?
+  ip         String?
+  createdAt  DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([familyId])
+  @@map("refresh_tokens")
+}
+
+/// Tokens de un solo uso para verificación de email y reseteo de contraseña.
+model VerificationToken {
+  id        String                @id @default(cuid())
+  userId    String
+  tokenHash String                @unique
+  type      VerificationTokenType
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime              @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, type])
+  @@map("verification_tokens")
+}
+
+/// Cuenta de un proveedor OAuth vinculada a un usuario.
+model OAuthAccount {
+  id                String        @id @default(cuid())
+  userId            String
+  provider          OAuthProvider
+  providerAccountId String
+  createdAt         DateTime      @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+  @@index([userId])
+  @@map("oauth_accounts")
+}
+
+/// Registro de auditoría de acciones sensibles (login, transferencias, etc.).
+model AuditLog {
+  id        String   @id @default(cuid())
+  userId    String?
+  action    String
+  /// Contexto adicional en JSON (entidad afectada, cambios, etc.).
+  metadata  Json?
+  ip        String?
+  userAgent String?
+  createdAt DateTime @default(now())
+
+  user User? @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([userId])
+  @@index([action])
+  @@index([createdAt])
+  @@map("audit_logs")
 }
 
 /// Cuenta financiera del usuario. El saldo se almacena en centavos.

@@ -1,7 +1,9 @@
 import Fastify, { type FastifyInstance } from 'fastify';
 import sensible from '@fastify/sensible';
 import { buildLoggerOptions } from './utils/logger.js';
+import { prismaPlugin } from './plugins/prisma.js';
 import { healthRoutes } from './routes/health.js';
+import { authRoutes } from './routes/auth.js';
 import type { Env } from './config/env.js';
 
 /**
@@ -17,11 +19,16 @@ export async function buildApp(env: Env): Promise<FastifyInstance> {
     disableRequestLogging: false,
   });
 
+  // Configuración accesible desde toda la app
+  app.decorate('env', env);
+
   // Plugins base
   await app.register(sensible);
+  await app.register(prismaPlugin);
 
   // Rutas
   await app.register(healthRoutes);
+  await app.register(authRoutes);
 
   return app;
 }
