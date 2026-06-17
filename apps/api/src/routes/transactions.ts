@@ -16,6 +16,7 @@ import { createTransferSchema } from '../schemas/transfer.js';
 import { createTransfer, TransferError } from '../services/transfer.service.js';
 import { transactionsToCSV, transactionsToPDF } from '../services/export.service.js';
 import { importTransactionsFromCSV } from '../services/import.service.js';
+import { eventBus } from '../events/bus.js';
 
 /**
  * Endpoints de transacciones. Crear/editar/eliminar actualizan el saldo de la
@@ -110,6 +111,13 @@ export const transactionRoutes: FastifyPluginAsync = async (fastify) => {
     }
     try {
       const tx = await createTransaction(fastify.prisma, request.authUser!.id, parsed.data);
+      eventBus.emit('transaction.created', {
+        userId: tx.userId,
+        transactionId: tx.id,
+        categoryId: tx.categoryId,
+        type: tx.type,
+        amountCents: tx.amountCents,
+      });
       return reply.code(201).send({ transaction: toTransactionDTO(tx) });
     } catch (err) {
       if (err instanceof NotFoundError) return reply.notFound(err.message);

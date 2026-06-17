@@ -8,6 +8,7 @@ import { sanitizePlugin } from './plugins/sanitize.js';
 import { authPlugin } from './plugins/auth.js';
 import { oauthPlugin } from './plugins/oauth.js';
 import { schedulerPlugin } from './plugins/scheduler.js';
+import { eventSubscribersPlugin } from './events/subscribers.js';
 import { healthRoutes } from './routes/health.js';
 import { authRoutes } from './routes/auth.js';
 import { userRoutes } from './routes/users.js';
@@ -47,6 +48,7 @@ export async function buildApp(env: Env): Promise<FastifyInstance> {
   await app.register(authPlugin);
   await app.register(oauthPlugin);
   await app.register(schedulerPlugin);
+  await app.register(eventSubscribersPlugin);
 
   // Rutas
   await app.register(healthRoutes);

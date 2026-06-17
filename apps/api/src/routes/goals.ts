@@ -9,6 +9,7 @@ import {
   toGoalDTO,
 } from '../services/goal.service.js';
 import { NotFoundError } from '../services/account.service.js';
+import { eventBus } from '../events/bus.js';
 
 export const goalRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.addHook('preHandler', fastify.authenticate);
@@ -53,6 +54,13 @@ export const goalRoutes: FastifyPluginAsync = async (fastify) => {
         id,
         parsed.data.amountCents,
       );
+      if (goal.completed) {
+        eventBus.emit('goal.reached', {
+          userId: goal.userId,
+          goalId: goal.id,
+          name: goal.name,
+        });
+      }
       return reply.send({ goal: toGoalDTO(goal) });
     } catch (err) {
       if (err instanceof NotFoundError) return reply.notFound(err.message);
