@@ -2,6 +2,7 @@ import fp from 'fastify-plugin';
 import { eventBus } from './bus.js';
 import { periodWindow } from '../services/budget.service.js';
 import { notify } from '../realtime/notifier.js';
+import { emitToUser } from '../realtime/emit.js';
 import { buildSecurityAlertEmail } from '../services/mailer.js';
 import { ruleFires, alertMessage } from '../services/alert.service.js';
 
@@ -38,6 +39,13 @@ export const eventSubscribersPlugin = fp((fastify, _opts, done) => {
         limitCents: budget.limitCents,
       });
     }
+  });
+
+  // Notifica al cliente que sus datos derivados cambiaron, para que el dashboard
+  // y las listas abiertas en otras pestañas se refresquen solos en tiempo real.
+  eventBus.on('transaction.created', ({ userId }) => {
+    emitToUser(fastify.io, userId, 'data:invalidate', { resource: 'transactions' });
+    emitToUser(fastify.io, userId, 'data:invalidate', { resource: 'accounts' });
   });
 
   // Evaluación de las alertas que el propio usuario ha configurado.

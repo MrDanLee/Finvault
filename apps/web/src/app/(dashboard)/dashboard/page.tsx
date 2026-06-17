@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { getSummary, getTransactions, getBudgets, getMonthly } from '@/lib/api/finance';
 import { useAsync } from '@/hooks/use-async';
+import { useRealtimeEvent } from '@/lib/realtime';
 import { money, date } from '@/lib/format';
 import { StatCard } from '@/components/ui/stat-card';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -13,6 +14,16 @@ export default function DashboardPage() {
   const txs = useAsync(() => getTransactions('?limit=5'), []);
   const budgets = useAsync(getBudgets, []);
   const monthly = useAsync(() => getMonthly(6), []);
+
+  // Si llega una transacción nueva (esta u otra pestaña), refrescamos los datos.
+  useRealtimeEvent('data:invalidate', ({ resource }) => {
+    if (resource === 'transactions' || resource === 'accounts') {
+      summary.reload();
+      txs.reload();
+      budgets.reload();
+      monthly.reload();
+    }
+  });
 
   return (
     <div className="space-y-6">

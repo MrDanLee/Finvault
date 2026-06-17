@@ -5,9 +5,9 @@ import { useRouter } from 'next/navigation';
 import { Bell, Check, Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { date as fmtDate } from '@/lib/format';
+import { useRealtime, useRealtimeEvent } from '@/lib/realtime';
 import {
   getNotifications,
-  getUnreadCount,
   markNotificationRead,
   markAllNotificationsRead,
   deleteNotification,
@@ -16,18 +16,17 @@ import {
 
 export function NotificationCenter() {
   const router = useRouter();
+  const { unread, setUnread } = useRealtime();
   const [open, setOpen] = useState(false);
   const [items, setItems] = useState<AppNotification[]>([]);
-  const [unread, setUnread] = useState(0);
   const [loading, setLoading] = useState(false);
   const panelRef = useRef<HTMLDivElement>(null);
 
-  // Contador inicial de no leídas (el tiempo real se añade en el commit 73).
-  useEffect(() => {
-    void getUnreadCount()
-      .then(setUnread)
-      .catch(() => undefined);
-  }, []);
+  // Las notificaciones nuevas llegan por WebSocket: las añadimos arriba del todo
+  // si el panel está abierto (el contador lo gestiona el provider de tiempo real).
+  useRealtimeEvent('notification:new', (n) => {
+    setItems((prev) => [n, ...prev.filter((i) => i.id !== n.id)]);
+  });
 
   // Cerrar al hacer click fuera del panel.
   useEffect(() => {
