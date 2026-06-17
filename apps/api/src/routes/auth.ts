@@ -36,7 +36,10 @@ import { z } from 'zod';
  *  - POST /auth/logout   → revoca el refresh token y borra la cookie.
  */
 export const authRoutes: FastifyPluginAsync = async (fastify) => {
-  fastify.post('/auth/register', async (request, reply) => {
+  // Límite estricto contra fuerza bruta / abuso en rutas sensibles.
+  const strictLimit = { config: { rateLimit: { max: 5, timeWindow: '1 minute' } } };
+
+  fastify.post('/auth/register', strictLimit, async (request, reply) => {
     const parsed = registerSchema.safeParse(request.body);
     if (!parsed.success) {
       return reply.badRequest(parsed.error.issues.map((i) => i.message).join(', '));
@@ -62,7 +65,7 @@ export const authRoutes: FastifyPluginAsync = async (fastify) => {
     }
   });
 
-  fastify.post('/auth/login', async (request, reply) => {
+  fastify.post('/auth/login', strictLimit, async (request, reply) => {
     const parsed = loginSchema.safeParse(request.body);
     if (!parsed.success) {
       return reply.badRequest('Credenciales inválidas');
@@ -173,7 +176,7 @@ export const authRoutes: FastifyPluginAsync = async (fastify) => {
     },
   );
 
-  fastify.post('/auth/forgot-password', async (request, reply) => {
+  fastify.post('/auth/forgot-password', strictLimit, async (request, reply) => {
     const parsed = forgotPasswordSchema.safeParse(request.body);
     if (!parsed.success) {
       return reply.badRequest('Email inválido');
