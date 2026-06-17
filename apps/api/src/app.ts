@@ -1,7 +1,9 @@
+import { randomUUID } from 'node:crypto';
 import Fastify, { type FastifyInstance } from 'fastify';
 import sensible from '@fastify/sensible';
 import { buildLoggerOptions } from './utils/logger.js';
 import { compressPlugin } from './plugins/compress.js';
+import { requestIdPlugin } from './plugins/request-id.js';
 import { prismaPlugin } from './plugins/prisma.js';
 import { rateLimitPlugin } from './plugins/rate-limit.js';
 import { securityPlugin } from './plugins/security.js';
@@ -48,8 +50,10 @@ export interface BuildAppOptions {
 export async function buildApp(env: Env, opts: BuildAppOptions = {}): Promise<FastifyInstance> {
   const app = Fastify({
     logger: buildLoggerOptions(env),
-    // Genera un request-id por petición (base para el tracing de la fase 7)
+    // Correlation ID por petición: respeta el `x-request-id` entrante (tracing
+    // entre servicios) o genera un UUID propio si no viene.
     requestIdHeader: 'x-request-id',
+    genReqId: () => randomUUID(),
     disableRequestLogging: false,
   });
 
@@ -76,6 +80,7 @@ export async function buildApp(env: Env, opts: BuildAppOptions = {}): Promise<Fa
 
   // Plugins base
   await app.register(sensible);
+  await app.register(requestIdPlugin);
   await app.register(compressPlugin);
   await app.register(securityPlugin);
   await app.register(rateLimitPlugin);
