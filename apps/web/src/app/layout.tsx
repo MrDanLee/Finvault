@@ -3,6 +3,7 @@ import { Toaster } from 'sonner';
 import { ThemeProvider } from '@/components/theme-provider';
 import { AuthProvider } from '@/lib/auth-context';
 import { QueryProvider } from '@/lib/query-client';
+import { I18nProvider } from '@/lib/i18n';
 import { ServiceWorkerRegister } from '@/components/service-worker-register';
 import './globals.css';
 
@@ -22,7 +23,9 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
           disableTransitionOnChange
         >
           <QueryProvider>
-            <AuthProvider>{children}</AuthProvider>
+            <I18nProvider>
+              <AuthProvider>{children}</AuthProvider>
+            </I18nProvider>
           </QueryProvider>
           <Toaster richColors closeButton position="bottom-right" />
           <ServiceWorkerRegister />

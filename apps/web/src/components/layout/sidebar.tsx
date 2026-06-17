@@ -15,21 +15,23 @@ import {
   CreditCard,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { useI18n } from '@/lib/i18n';
 
 const NAV_ITEMS = [
-  { href: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
-  { href: '/transactions', label: 'Transacciones', icon: ArrowLeftRight },
-  { href: '/accounts', label: 'Cuentas', icon: Wallet },
-  { href: '/budgets', label: 'Presupuestos', icon: PiggyBank },
-  { href: '/goals', label: 'Metas', icon: Target },
-  { href: '/stats', label: 'Estadísticas', icon: BarChart3 },
-  { href: '/alerts', label: 'Alertas', icon: BellRing },
-  { href: '/billing', label: 'Facturación', icon: CreditCard },
+  { href: '/dashboard', key: 'nav.dashboard', icon: LayoutDashboard },
+  { href: '/transactions', key: 'nav.transactions', icon: ArrowLeftRight },
+  { href: '/accounts', key: 'nav.accounts', icon: Wallet },
+  { href: '/budgets', key: 'nav.budgets', icon: PiggyBank },
+  { href: '/goals', key: 'nav.goals', icon: Target },
+  { href: '/stats', key: 'nav.stats', icon: BarChart3 },
+  { href: '/alerts', key: 'nav.alerts', icon: BellRing },
+  { href: '/billing', key: 'nav.billing', icon: CreditCard },
 ] as const;
 
 export function Sidebar() {
   const pathname = usePathname();
   const queryClient = useQueryClient();
+  const { t } = useI18n();
 
   // Prefetch de DATOS al pasar el ratón: cuando el usuario "apunta" a una
   // sección, precargamos su query para que al hacer click ya esté lista.
@@ -47,7 +49,7 @@ export function Sidebar() {
         <span>FinVault</span>
       </div>
       <nav aria-label="Navegación principal" className="flex-1 space-y-1 p-4">
-        {NAV_ITEMS.map(({ href, label, icon: Icon }) => {
+        {NAV_ITEMS.map(({ href, key, icon: Icon }) => {
           const active = pathname === href || pathname.startsWith(`${href}/`);
           return (
             <Link
@@ -63,7 +65,7 @@ export function Sidebar() {
               )}
             >
               <Icon className="h-4 w-4" />
-              {label}
+              {t(key)}
             </Link>
           );
         })}
