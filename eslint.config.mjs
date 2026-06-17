@@ -22,6 +22,7 @@ export default tseslint.config(
       '**/*.config.ts',
       '**/next-env.d.ts',
       '**/public/**',
+      '**/k6/**',
     ],
   },
   js.configs.recommended,
