@@ -39,6 +39,10 @@ export const rateLimitPlugin = fp(async (fastify) => {
     timeWindow: '1 minute',
     ...(redis?.status === 'ready' ? { redis } : {}),
     nameSpace: 'finvault-rl:',
+    // Cuenta el límite por USUARIO autenticado (justo entre dispositivos) y, si
+    // no hay sesión, por IP. Con backend Redis el conteo es consistente entre
+    // todas las instancias del servidor (rate limiting distribuido).
+    keyGenerator: (request) => request.authUser?.id ?? request.ip,
     // En tests desactivamos el límite para no interferir con la batería de pruebas.
     ...(useRedis ? {} : { allowList: () => true }),
   });
