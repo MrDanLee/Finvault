@@ -9,6 +9,7 @@ import { authPlugin } from './plugins/auth.js';
 import { oauthPlugin } from './plugins/oauth.js';
 import { schedulerPlugin } from './plugins/scheduler.js';
 import { queuesPlugin } from './plugins/queues.js';
+import { cachePlugin } from './plugins/cache.js';
 import { socketPlugin } from './realtime/socket.js';
 import { eventSubscribersPlugin } from './events/subscribers.js';
 import { healthRoutes } from './routes/health.js';
@@ -55,6 +56,7 @@ export async function buildApp(env: Env): Promise<FastifyInstance> {
   await app.register(oauthPlugin);
   await app.register(schedulerPlugin);
   await app.register(queuesPlugin);
+  await app.register(cachePlugin);
   await app.register(socketPlugin);
   await app.register(eventSubscribersPlugin);
 

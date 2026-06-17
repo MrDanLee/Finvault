@@ -43,9 +43,12 @@ export const eventSubscribersPlugin = fp((fastify, _opts, done) => {
 
   // Notifica al cliente que sus datos derivados cambiaron, para que el dashboard
   // y las listas abiertas en otras pestañas se refresquen solos en tiempo real.
+  // Además invalida la caché de estadísticas de ese usuario (los números
+  // cacheados han quedado obsoletos al crear la transacción).
   eventBus.on('transaction.created', ({ userId }) => {
     emitToUser(fastify.io, userId, 'data:invalidate', { resource: 'transactions' });
     emitToUser(fastify.io, userId, 'data:invalidate', { resource: 'accounts' });
+    void fastify.cache.delByPrefix(`stats:${userId}:`);
   });
 
   // Evaluación de las alertas que el propio usuario ha configurado.

@@ -7,7 +7,12 @@ export const statsRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.addHook('preHandler', fastify.authenticate);
 
   fastify.get('/stats/summary', async (request, reply) => {
-    const summary = await dashboardSummary(fastify.prisma, request.authUser!.id);
+    const userId = request.authUser!.id;
+    // El resumen es caro (varias agregaciones) y se pide en cada carga del
+    // dashboard: lo cacheamos 60s. Se invalida al crear/borrar transacciones.
+    const summary = await fastify.cache.getOrSet(`stats:${userId}:summary`, 60, () =>
+      dashboardSummary(fastify.prisma, userId),
+    );
     return reply.send(summary);
   });
 
