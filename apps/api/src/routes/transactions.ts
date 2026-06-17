@@ -5,9 +5,10 @@ import {
   updateTransaction,
   deleteTransaction,
   getTransaction,
-  listTransactionsByUser,
+  queryTransactions,
   toTransactionDTO,
 } from '../services/transaction.service.js';
+import { transactionQuerySchema } from '../schemas/transaction-query.js';
 import { NotFoundError } from '../services/account.service.js';
 import { createTransferSchema } from '../schemas/transfer.js';
 import { createTransfer, TransferError } from '../services/transfer.service.js';
@@ -20,8 +21,19 @@ export const transactionRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.addHook('preHandler', fastify.authenticate);
 
   fastify.get('/transactions', async (request, reply) => {
-    const txs = await listTransactionsByUser(fastify.prisma, request.authUser!.id);
-    return reply.send({ transactions: txs.map(toTransactionDTO) });
+    const parsed = transactionQuerySchema.safeParse(request.query);
+    if (!parsed.success) {
+      return reply.badRequest(parsed.error.issues.map((i) => i.message).join(', '));
+    }
+    const { limit, cursor, ...filters } = parsed.data;
+    const { items, nextCursor } = await queryTransactions(
+      fastify.prisma,
+      request.authUser!.id,
+      filters,
+      limit,
+      cursor,
+    );
+    return reply.send({ transactions: items.map(toTransactionDTO), nextCursor });
   });
 
   fastify.get('/transactions/:id', async (request, reply) => {

@@ -164,3 +164,70 @@ export function listTransactionsByUser(
     take,
   });
 }
+
+export interface TransactionFilters {
+  accountId?: string | undefined;
+  categoryId?: string | undefined;
+  type?: TransactionType | undefined;
+  dateFrom?: Date | undefined;
+  dateTo?: Date | undefined;
+  minAmount?: number | undefined;
+  maxAmount?: number | undefined;
+  search?: string | undefined;
+}
+
+/** Construye el `where` de Prisma a partir de los filtros del usuario. */
+export function buildTransactionWhere(
+  userId: string,
+  f: TransactionFilters,
+): Prisma.TransactionWhereInput {
+  const where: Prisma.TransactionWhereInput = { userId };
+  if (f.accountId) where.accountId = f.accountId;
+  if (f.categoryId) where.categoryId = f.categoryId;
+  if (f.type) where.type = f.type;
+  if (f.dateFrom || f.dateTo) {
+    where.date = {
+      ...(f.dateFrom ? { gte: f.dateFrom } : {}),
+      ...(f.dateTo ? { lte: f.dateTo } : {}),
+    };
+  }
+  if (f.minAmount !== undefined || f.maxAmount !== undefined) {
+    where.amountCents = {
+      ...(f.minAmount !== undefined ? { gte: f.minAmount } : {}),
+      ...(f.maxAmount !== undefined ? { lte: f.maxAmount } : {}),
+    };
+  }
+  if (f.search) {
+    where.OR = [
+      { description: { contains: f.search, mode: 'insensitive' } },
+      { notes: { contains: f.search, mode: 'insensitive' } },
+    ];
+  }
+  return where;
+}
+
+/**
+ * Lista transacciones con filtros y paginación por cursor (keyset).
+ * La paginación por cursor es estable y eficiente incluso con millones de
+ * filas, a diferencia de OFFSET. El cursor es el id de la última transacción.
+ */
+export async function queryTransactions(
+  prisma: PrismaClient,
+  userId: string,
+  filters: TransactionFilters,
+  limit: number,
+  cursor?: string,
+): Promise<{ items: Transaction[]; nextCursor: string | null }> {
+  const where = buildTransactionWhere(userId, filters);
+  const rows = await prisma.transaction.findMany({
+    where,
+    orderBy: [{ date: 'desc' }, { id: 'desc' }],
+    take: limit + 1,
+    ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
+  });
+
+  const hasMore = rows.length > limit;
+  const items = hasMore ? rows.slice(0, limit) : rows;
+  const nextCursor = hasMore ? (items.at(-1)?.id ?? null) : null;
+  return { items, nextCursor };
+}
