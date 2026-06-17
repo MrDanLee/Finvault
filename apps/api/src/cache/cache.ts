@@ -1,4 +1,5 @@
 import type { Redis } from 'ioredis';
+import { createSingleFlight } from './singleflight.js';
 
 /**
  * Caché de aplicación (patrón cache-aside).
@@ -17,14 +18,19 @@ export interface Cache {
 }
 
 function withGetOrSet(base: Omit<Cache, 'getOrSet'>): Cache {
+  // Coalesce las recomputaciones concurrentes de la misma clave (single-flight).
+  const flight = createSingleFlight<unknown>();
   return {
     ...base,
     getOrSet: async (key, ttlSeconds, fn) => {
       const cached = await base.get<unknown>(key);
       if (cached !== null) return cached as Awaited<ReturnType<typeof fn>>;
-      const fresh = await fn();
-      await base.set(key, fresh, ttlSeconds);
-      return fresh;
+      const fresh = await flight(key, async () => {
+        const value = await fn();
+        await base.set(key, value, ttlSeconds);
+        return value;
+      });
+      return fresh as Awaited<ReturnType<typeof fn>>;
     },
   };
 }
@@ -39,6 +45,7 @@ function withGetOrSet(base: Omit<Cache, 'getOrSet'>): Cache {
  * lecturas repetidas sin golpear Redis; L2 mantiene coherencia entre instancias.
  */
 export function createTieredCache(l1: Cache, l2: Cache, l1TtlSeconds = 30): Cache {
+  const flight = createSingleFlight<unknown>();
   return {
     get: async <T>(key: string) => {
       const hot = await l1.get<T>(key);
@@ -67,11 +74,14 @@ export function createTieredCache(l1: Cache, l2: Cache, l1TtlSeconds = 30): Cach
         await l1.set(key, warm, l1TtlSeconds);
         return warm;
       }
-      const fresh = await fn();
-      await Promise.all([
-        l1.set(key, fresh, Math.min(ttlSeconds, l1TtlSeconds)),
-        l2.set(key, fresh, ttlSeconds),
-      ]);
+      const fresh = (await flight(key, async () => {
+        const value = await fn();
+        await Promise.all([
+          l1.set(key, value, Math.min(ttlSeconds, l1TtlSeconds)),
+          l2.set(key, value, ttlSeconds),
+        ]);
+        return value;
+      })) as Awaited<ReturnType<typeof fn>>;
       return fresh;
     },
     close: async () => {
