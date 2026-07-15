@@ -90,6 +90,9 @@ jobs:
       - name: Apply database migrations
         run: npm run db:deploy --workspace=@finvault/api
 
+      - name: Seed database
+        run: npm run db:seed --workspace=@finvault/api
+
       - name: Verify migration status
         run: npm run db:status --workspace=@finvault/api
 
