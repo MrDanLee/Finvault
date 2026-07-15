@@ -52,5 +52,3 @@ test-results/
 # Caché
 .cache/
 .eslintcache
-HANDOFF.md
-RUN_GUIDE.md
