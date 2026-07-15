@@ -48,6 +48,7 @@ jobs:
 
     env:
       DATABASE_URL: postgresql://finvault:finvault@localhost:5432/finvault?schema=public
+      DIRECT_URL: postgresql://finvault:finvault@localhost:5432/finvault?schema=public
       REDIS_URL: redis://localhost:6379
       JWT_ACCESS_SECRET: ci-access-secret-0123456789
       JWT_REFRESH_SECRET: ci-refresh-secret-0123456789
@@ -72,6 +73,7 @@ jobs:
           cat > .env <<EOF
           NODE_ENV=test
           DATABASE_URL=$DATABASE_URL
+          DIRECT_URL=$DIRECT_URL
           REDIS_URL=$REDIS_URL
           JWT_ACCESS_SECRET=$JWT_ACCESS_SECRET
           JWT_REFRESH_SECRET=$JWT_REFRESH_SECRET
