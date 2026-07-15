@@ -103,6 +103,15 @@ jobs:
 
       - name: Build
         run: npm run build
+        
+      - name: Generate Prisma client
+        run: npm run db:generate --workspace=@finvault/api
+
+      - name: Build shared package
+        run: npm run build --workspace=@finvault/shared
+
+      - name: Apply database migrations
+        run: npm run db:deploy --workspace=@finvault/api
 
   security:
     name: Security scanning
