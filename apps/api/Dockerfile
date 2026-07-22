@@ -15,6 +15,7 @@ FROM node:20-alpine AS build
 WORKDIR /app
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .
+RUN npm run build --workspace=@finvault/shared
 RUN npx prisma generate --schema=apps/api/prisma/schema.prisma
 RUN npm run build --workspace=@finvault/api
 
@@ -24,6 +25,7 @@ WORKDIR /app
 COPY package.json package-lock.json ./
 COPY apps/api/package.json ./apps/api/
 COPY packages/shared/package.json ./packages/shared/
+ENV HUSKY=0
 RUN npm ci --omit=dev
 # Genera el cliente Prisma contra las deps de producción.
 COPY apps/api/prisma ./apps/api/prisma

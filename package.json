@@ -20,7 +20,7 @@
     "format:check": "prettier --check \"**/*.{ts,tsx,js,jsx,json,md}\"",
     "db:migrate": "npm run db:migrate --workspace=@finvault/api",
     "db:seed": "npm run db:seed --workspace=@finvault/api",
-    "prepare": "command -v husky >/dev/null 2>&1 && husky"
+    "prepare": "husky || true"
   },
   "devDependencies": {
     "@commitlint/cli": "^19.6.1",
