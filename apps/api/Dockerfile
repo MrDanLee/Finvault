@@ -1,89 +1,115 @@
-# syntax=docker/dockerfile:1
+# syntax=docker/dockerfile:1.7
 
-# ==========================================================
-# Stage 1: Install dependencies
-# ==========================================================
+###########################################################
+# Dependencies
+###########################################################
+
 FROM node:20-alpine AS deps
 
 WORKDIR /app
 
-COPY package.json package-lock.json ./
+ENV HUSKY=0
+
+COPY package*.json ./
 
 COPY apps/api/package.json ./apps/api/
-COPY apps/web/package.json ./apps/web/
 COPY packages/shared/package.json ./packages/shared/
+
+# Prisma schema
+COPY apps/api/prisma ./apps/api/prisma
 
 RUN npm ci
 
-# ==========================================================
-# Stage 2: Build
-# ==========================================================
-FROM node:20-alpine AS build
+RUN npx prisma generate \
+  --schema=apps/api/prisma/schema.prisma
+
+###########################################################
+# Build
+###########################################################
+
+FROM deps AS build
 
 WORKDIR /app
 
-# Copia TODO el workspace (no solo node_modules)
-COPY --from=deps /app ./
-
-# Copia el código fuente
 COPY . .
 
-# Compila el paquete compartido
 RUN npm run build --workspace=@finvault/shared
 
-# Genera Prisma Client
-RUN npx prisma generate --schema=apps/api/prisma/schema.prisma
-
-# Compila la API
 RUN npm run build --workspace=@finvault/api
 
-# ==========================================================
-# Stage 3: Production dependencies
-# ==========================================================
-FROM node:20-alpine AS prod-deps
+###########################################################
+# Runtime
+###########################################################
+
+FROM node:20-alpine
 
 WORKDIR /app
 
-COPY package.json package-lock.json ./
 
-COPY apps/api/package.json ./apps/api/
-COPY apps/web/package.json ./apps/web/
-COPY packages/shared/package.json ./packages/shared/
+RUN apk add --no-cache tini wget
 
-ENV HUSKY=0
-
-RUN npm ci --omit=dev
-
-COPY apps/api/prisma ./apps/api/prisma
-
-RUN npx prisma generate --schema=apps/api/prisma/schema.prisma
-
-# ==========================================================
-# Stage 4: Runtime
-# ==========================================================
-FROM node:20-alpine AS runner
-
-WORKDIR /app
+RUN addgroup -S nodejs \
+  && adduser -S fastify -G nodejs
 
 ENV NODE_ENV=production
 
-RUN apk add --no-cache tini wget \
-  && addgroup --system --gid 1001 nodejs \
-  && adduser --system --uid 1001 fastify
+###########################################################
+# node_modules
+###########################################################
 
-COPY --from=prod-deps --chown=fastify:nodejs /app/node_modules ./node_modules
+COPY --from=deps \
+  /app/node_modules \
+  ./node_modules
 
-COPY --from=build --chown=fastify:nodejs /app/apps/api/dist ./apps/api/dist
-COPY --from=build --chown=fastify:nodejs /app/apps/api/package.json ./apps/api/
-COPY --from=build --chown=fastify:nodejs /app/apps/api/prisma ./apps/api/prisma
+###########################################################
+# root package
+###########################################################
+
+COPY --from=build \
+  /app/package.json \
+  ./package.json
+
+###########################################################
+# shared package
+###########################################################
+
+COPY --from=build \
+  /app/packages/shared/package.json \
+  ./packages/shared/package.json
+
+COPY --from=build \
+  /app/packages/shared/dist \
+  ./packages/shared/dist
+
+###########################################################
+# api
+###########################################################
+
+COPY --from=build \
+  /app/apps/api/package.json \
+  ./apps/api/package.json
+
+COPY --from=build \
+  /app/apps/api/dist \
+  ./apps/api/dist
+
+COPY --from=build \
+  /app/apps/api/prisma \
+  ./apps/api/prisma  
+
+###########################################################
 
 USER fastify
 
 EXPOSE 3001
 
-HEALTHCHECK --interval=30s --timeout=3s --start-period=10s --retries=3 \
+HEALTHCHECK \
+  --interval=30s \
+  --timeout=3s \
+  --start-period=10s \
+  --retries=3 \
   CMD wget -qO- http://127.0.0.1:3001/health || exit 1
 
-ENTRYPOINT ["/sbin/tini", "--"]
+ENTRYPOINT ["/sbin/tini","--"]
 
-CMD ["node", "apps/api/dist/server.js"]
+CMD ["node","apps/api/dist/server.js"]
