@@ -99,13 +99,36 @@ jobs:
           PLAYWRIGHT_BASE_URL: ${{ vars.STAGING_URL }}
 
   deploy-production:
-    name: Deploy to production
-    needs: e2e-staging
-    runs-on: ubuntu-latest
-    environment: production
+  name: Deploy to production
 
-    steps:
-      - uses: actions/checkout@v4
+  needs: e2e-staging
 
-      - name: Deploy with rollback on failure
-        run: ./scripts/deploy.sh production "${{ github.sha }}"
+  runs-on: ubuntu-latest
+
+  environment: production
+
+  steps:
+
+    - uses: actions/checkout@v4
+
+    - name: Configure SSH
+      run: |
+        mkdir -p ~/.ssh
+
+        echo "${{ secrets.SSH_PRIVATE_KEY }}" > ~/.ssh/id_ed25519
+
+        chmod 600 ~/.ssh/id_ed25519
+
+        ssh-keyscan -H ${{ secrets.SSH_HOST }} >> ~/.ssh/known_hosts
+
+    - name: Deploy
+      run: |
+        ssh ${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }} << EOF
+
+        cd /opt/finvault/app
+
+        export IMAGE_TAG=${{ github.sha }}
+
+        ./scripts/deploy.sh production ${{ github.sha }}
+
+        EOF
