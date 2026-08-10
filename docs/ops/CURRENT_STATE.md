@@ -71,6 +71,37 @@ on `0.0.0.0:3000`, returns HTTP 200 from its healthcheck, reaches
 `running/healthy`, and was successfully accessed through the host publication
 on `127.0.0.1:3000`.
 
+## Environment contract — FASE 1
+
+FASE 1 is complete and confirmed in Git by commit `a3805c0`.
+
+- Both VPS use `/opt/finvault/app/.env.prod` with environment-specific values.
+- The production contract is documented and represented by
+  `.env.prod.example` without real secrets.
+- Production validation is fail-fast for missing critical variables, insecure
+  placeholders, weak secrets, invalid URLs and partial optional integrations.
+- Development and test retain their local defaults and deterministic fixtures.
+
+## Production Compose — FASE 2
+
+FASE 2 is complete, runtime-validated and confirmed in Git by commit `3e31b34`.
+
+- PostgreSQL and Redis publish no host ports.
+- API publishes only `127.0.0.1:3001:3001`.
+- Web publishes only `127.0.0.1:3000:3000`.
+- `frontend` connects web and API.
+- Internal `backend` connects API to PostgreSQL and Redis.
+- Web has no direct access to PostgreSQL or Redis.
+- PostgreSQL, Redis, API and web reached `running/healthy` in the isolated audit.
+- CPU and memory limits, `restart: unless-stopped`, and `json-file` log rotation
+  were confirmed in runtime.
+- `docker compose run --rm --no-deps api` resolved and connected to PostgreSQL
+  and Redis.
+
+The runtime audit used only synthetic credentials and temporary resources. All
+audit containers, networks, volumes, image tags and files were removed, and the
+pre-existing local containers remained unchanged.
+
 ## Reproducibility
 
 The local Docker audit was executed from a dirty worktree. Therefore, the SHA
@@ -111,13 +142,23 @@ Do not perform a real deployment yet.
 No real deployment has been performed. The worktree remains dirty because it
 contains changes assigned to later deployment phases.
 
-Blocking work:
+No push has been performed for the local phase commits.
 
-1. Normalize the environment contract.
-2. Verify the workflow against the actual server users and permissions.
+Deferred local changes:
+
+- `APP_VERSION` remains an uncommitted build-identity change.
+- `NEXT_PUBLIC_API_URL: ''` remains an uncommitted same-origin change.
+- The `NEXT_PUBLIC_*` contract remains incompatible with environment-specific
+  values in one immutable image until the same-origin/Nginx phase resolves it.
+
+Next phase:
+
+1. FASE 3 — harden `scripts/deploy.sh`.
 
 ## Canonical evidence
 
 - `docs/ops/CURRENT_DEPLOYMENT_AUDIT.md`
 - `docs/ops/DOCKER_IMAGE_AUDIT.md`
 - `docs/ops/DEPLOYMENT_MASTER_PLAN.md`
+- `docs/ops/ENVIRONMENT_CONFIGURATION.md`
+- `docs/ops/DOCKER_PRODUCTION_DESIGN.md`
