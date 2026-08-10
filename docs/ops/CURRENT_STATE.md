@@ -102,6 +102,34 @@ The runtime audit used only synthetic credentials and temporary resources. All
 audit containers, networks, volumes, image tags and files were removed, and the
 pre-existing local containers remained unchanged.
 
+## Deployment execution — FASE 3
+
+FASE 3 is complete, locally validated and confirmed in Git by commit `45252b5`.
+
+- `scripts/deploy.sh` validates the environment, Compose resolution and
+  configurable minimum free space before touching containers.
+- The requested 40-character Git SHA is mandatory and is the exclusive
+  `IMAGE_TAG`; there is no `latest` fallback.
+- A local PID lock prevents concurrent deploys on the same VPS and is released
+  on normal and error exits.
+- A validated backup is created before migrations, using the containerized
+  backup interface confirmed in `a450b57`.
+- Migrations finish before API/web containers are replaced.
+- Health retries and smoke tests must pass before deployment state is accepted.
+- Health, smoke or application startup failure can trigger application-image
+  rollback when a valid previous SHA exists.
+- `.deployed_sha` is validated defensively and updated atomically only after a
+  successful deployment.
+
+The isolated local scenarios passed: happy path (`0`), migration failure (`40`),
+smoke failure with validated rollback (`70`), and failed first deployment
+without a fictitious rollback (`60`). Backups and prior deployment state were
+preserved on failure, locks were released and all temporary resources removed.
+
+Application-image rollback does not revert database schema changes. Migrations
+must remain backward compatible, and no database restore is attempted
+automatically. The hardened flow has not yet been validated on either real VPS.
+
 ## Reproducibility
 
 The local Docker audit was executed from a dirty worktree. Therefore, the SHA
@@ -153,7 +181,7 @@ Deferred local changes:
 
 Next phase:
 
-1. FASE 3 — harden `scripts/deploy.sh`.
+1. FASE 4 — complete backup, restore and verifiable recovery.
 
 ## Canonical evidence
 
@@ -162,3 +190,4 @@ Next phase:
 - `docs/ops/DEPLOYMENT_MASTER_PLAN.md`
 - `docs/ops/ENVIRONMENT_CONFIGURATION.md`
 - `docs/ops/DOCKER_PRODUCTION_DESIGN.md`
+- `docs/ops/DEPLOYMENT_SCRIPT_DESIGN.md`

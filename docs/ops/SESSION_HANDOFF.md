@@ -9,13 +9,16 @@ Date: 2026-08-10
 - Confirmed the web healthcheck cause from the existing runtime evidence.
 - Applied only `ENV HOSTNAME=0.0.0.0` to the web runtime image.
 - Built and validated a local, non-published web image.
-- Created commits `01abaa8`, `f116a27`, `3679636`, `e3a16a8`, `a3805c0` and
-  `3e31b34`.
+- Created commits `01abaa8`, `f116a27`, `3679636`, `e3a16a8`, `a3805c0`,
+  `3e31b34`, `a450b57` and `45252b5`.
 - Closed the web healthcheck blocker with the validated fix in `3679636`.
 - Completed and versioned FASE 1, the fail-fast VPS environment contract, in
   `a3805c0`.
 - Completed, runtime-validated and versioned FASE 2, production Compose
   hardening, in `3e31b34`.
+- Confirmed the containerized backup interface in `a450b57`.
+- Completed, locally validated and versioned FASE 3, deployment execution and
+  application rollback hardening, in `45252b5`.
 - Attempted read-only npm security queries.
 - Created a provisional dependency security triage.
 
@@ -61,6 +64,14 @@ npm audit --omit=dev --audit-level=high --json --offline
 - `docker compose run --rm --no-deps api`: PostgreSQL and Redis connectivity OK.
 - Runtime CPU/memory limits, restart policy and log rotation: confirmed.
 - Compose audit cleanup: complete; pre-existing containers unchanged.
+- FASE 3 happy path: exit `0`; backup validated, health and smoke passed, and
+  `.deployed_sha` updated atomically.
+- Migration failure: exit `40`; backup and previous `.deployed_sha` preserved,
+  with no new application startup.
+- Smoke failure: exit `70`; application rollback passed health and smoke and the
+  previous SHA remained recorded.
+- Failed first deployment: exit `60`; no nonexistent rollback was attempted.
+- FASE 3 locks were released and all temporary test resources were removed.
 - Registry-backed npm audits: blocked without a response and terminated.
 - Offline npm audit: completed with zero cached findings; non-authoritative.
 
@@ -90,12 +101,14 @@ a registry-backed audit returns advisory details.
 ## Decisions made
 
 No architecture decision changed. No dependency version changed. No image was
-published, no push was performed and no deployment occurred. FASE 1 and FASE 2
-are complete and versioned. FASE 3 has not started.
+published, no push was performed and no deployment occurred. FASE 1, FASE 2 and
+FASE 3 are complete and versioned. Application-image rollback does not revert
+database schema changes, and the deploy flow still requires validation on a
+real VPS.
 
 ## Next exact action
 
-FASE 3 — harden `scripts/deploy.sh`. Do not prepare or modify FASE 3 files until
+FASE 4 — complete backup, restore and verifiable recovery. Do not begin until
 that phase is explicitly started.
 
 ## Do not forget
