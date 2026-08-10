@@ -130,6 +130,33 @@ Application-image rollback does not revert database schema changes. Migrations
 must remain backward compatible, and no database restore is attempted
 automatically. The hardened flow has not yet been validated on either real VPS.
 
+## Backup and recovery — FASE 4
+
+FASE 4 is complete, locally validated and confirmed in Git by commit `dfcd276`.
+
+- Each successful backup produces a compressed dump, SHA-256 checksum and
+  metadata containing UTC timestamp, hostname, environment, size and filename.
+- Backup artifacts use restrictive permissions and are published from temporary
+  files through atomic renames.
+- `flock` prevents concurrent backups for the same backup directory.
+- `scripts/deploy.sh` propagates `staging` or `production` through
+  `BACKUP_ENVIRONMENT` before migrations.
+- Restore requires `--confirm-restore` and an explicit container or
+  `DATABASE_URL` destination.
+- Restore validates gzip and available checksum metadata before executing SQL.
+- An isolated end-to-end recovery restored a known record successfully.
+- Corrupt gzip, incorrect checksum, missing confirmation and concurrent backup
+  scenarios were rejected as designed.
+- An S3 upload failure preserves the valid local dump and its sidecars.
+
+Remaining recovery risks:
+
+- Real S3 upload and retrieval have not been validated.
+- RPO of at most six hours and RTO of at most one hour remain operational
+  objectives, not measured production metrics.
+- The procedure has not yet been validated on the staging VPS.
+- Legacy backups without checksums remain accepted with an explicit warning.
+
 ## Reproducibility
 
 The local Docker audit was executed from a dirty worktree. Therefore, the SHA
@@ -181,7 +208,7 @@ Deferred local changes:
 
 Next phase:
 
-1. FASE 4 — complete backup, restore and verifiable recovery.
+1. FASE 5 — unify smoke tests, health/readiness and build identity.
 
 ## Canonical evidence
 

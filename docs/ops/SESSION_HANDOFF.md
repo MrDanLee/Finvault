@@ -10,7 +10,7 @@ Date: 2026-08-10
 - Applied only `ENV HOSTNAME=0.0.0.0` to the web runtime image.
 - Built and validated a local, non-published web image.
 - Created commits `01abaa8`, `f116a27`, `3679636`, `e3a16a8`, `a3805c0`,
-  `3e31b34`, `a450b57` and `45252b5`.
+  `3e31b34`, `a450b57`, `45252b5` and `dfcd276`.
 - Closed the web healthcheck blocker with the validated fix in `3679636`.
 - Completed and versioned FASE 1, the fail-fast VPS environment contract, in
   `a3805c0`.
@@ -19,6 +19,8 @@ Date: 2026-08-10
 - Confirmed the containerized backup interface in `a450b57`.
 - Completed, locally validated and versioned FASE 3, deployment execution and
   application rollback hardening, in `45252b5`.
+- Completed and locally validated FASE 4, verifiable backup and recovery, in
+  `dfcd276`.
 - Attempted read-only npm security queries.
 - Created a provisional dependency security triage.
 
@@ -72,6 +74,12 @@ npm audit --omit=dev --audit-level=high --json --offline
   previous SHA remained recorded.
 - Failed first deployment: exit `60`; no nonexistent rollback was attempted.
 - FASE 3 locks were released and all temporary test resources were removed.
+- FASE 4 generated a dump, SHA-256 checksum and restrictive metadata, then
+  restored a known record end to end in isolated PostgreSQL.
+- Restore rejected missing confirmation, corrupt gzip and incorrect checksum;
+  backup rejected concurrent execution through `flock`.
+- A simulated S3 failure preserved the valid local backup and sidecars.
+- `scripts/deploy.sh` propagated correct staging and production backup metadata.
 - Registry-backed npm audits: blocked without a response and terminated.
 - Offline npm audit: completed with zero cached findings; non-authoritative.
 
@@ -101,15 +109,14 @@ a registry-backed audit returns advisory details.
 ## Decisions made
 
 No architecture decision changed. No dependency version changed. No image was
-published, no push was performed and no deployment occurred. FASE 1, FASE 2 and
-FASE 3 are complete and versioned. Application-image rollback does not revert
-database schema changes, and the deploy flow still requires validation on a
-real VPS.
+published, no push was performed and no deployment occurred. FASE 1 through
+FASE 4 are complete and versioned. Recovery still requires real S3 and staging
+VPS validation, and RPO/RTO remain unmeasured operational objectives.
 
 ## Next exact action
 
-FASE 4 — complete backup, restore and verifiable recovery. Do not begin until
-that phase is explicitly started.
+FASE 5 — unify smoke tests, health/readiness and build identity. Do not begin
+until that phase is explicitly started.
 
 ## Do not forget
 
