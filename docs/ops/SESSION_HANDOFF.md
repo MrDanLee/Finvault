@@ -9,6 +9,8 @@ Date: 2026-08-10
 - Confirmed the web healthcheck cause from the existing runtime evidence.
 - Applied only `ENV HOSTNAME=0.0.0.0` to the web runtime image.
 - Built and validated a local, non-published web image.
+- Created commits `01abaa8`, `f116a27` and `3679636`.
+- Closed the web healthcheck blocker with the validated fix in `3679636`.
 - Attempted read-only npm security queries.
 - Created a provisional dependency security triage.
 
@@ -74,15 +76,12 @@ a registry-backed audit returns advisory details.
 ## Decisions made
 
 No architecture decision changed. No dependency version changed. No image was
-published, no deployment occurred and no commit was created.
+published and no deployment occurred. FASE 1 has not started.
 
 ## Next exact action
 
-Reconcile the dirty worktree and prepare an isolated commit for the validated
-web bind fix, but do not commit until explicitly authorized.
-
-Separately, obtain a current registry-backed npm audit JSON and finish
-package-level security triage.
+Normalize the environment variable contract. Do not prepare FASE 1 files until
+that phase is explicitly started.
 
 ## Do not forget
 

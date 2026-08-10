@@ -29,9 +29,9 @@ Last updated: 2026-08-10
 
 Both images build successfully.
 
-All evidence in this Docker audit was obtained from the current local,
-uncommitted worktree. It records empirical validation only: it does not imply
-that `HEAD` contains the tested health/version endpoints or the web bind fix.
+The Docker audit was executed from the local worktree. The web bind fix was
+subsequently isolated and confirmed in Git, while the tested health/version
+endpoint changes remain uncommitted.
 
 - API: approximately 192 MiB.
 - Web: approximately 71 MiB.
@@ -46,7 +46,7 @@ API runtime validation passed:
 - `/build` OK;
 - `/metrics` OK.
 
-The minimal web bind fix has been applied to the dirty worktree:
+The minimal web bind fix is confirmed in Git by commit `3679636`:
 
 ```dockerfile
 ENV HOSTNAME=0.0.0.0
@@ -65,9 +65,11 @@ The fix was validated locally on 2026-08-10:
 - Host-loopback HTTP returned 200.
 - The temporary container and audit image tag were removed.
 
-The web healthcheck blocker is resolved locally and the fix is empirically
-validated, but `ENV HOSTNAME=0.0.0.0` is not yet committed to Git. This does not
-make the dirty worktree reproducible or authorize deployment.
+The web healthcheck blocker is closed. The fix is empirically validated and
+confirmed in Git. The web builds and runs as the non-root user `nextjs`, listens
+on `0.0.0.0:3000`, returns HTTP 200 from its healthcheck, reaches
+`running/healthy`, and was successfully accessed through the host publication
+on `127.0.0.1:3000`.
 
 ## Reproducibility
 
@@ -106,12 +108,13 @@ The exact same immutable images must be promoted between environments.
 
 Do not perform a real deployment yet.
 
+No real deployment has been performed. The worktree remains dirty because it
+contains changes assigned to later deployment phases.
+
 Blocking work:
 
-1. Reconcile the dirty worktree.
-2. Establish a clean Git commit for the isolated web bind fix.
-3. Normalize the environment contract.
-4. Verify the workflow against the actual server users and permissions.
+1. Normalize the environment contract.
+2. Verify the workflow against the actual server users and permissions.
 
 ## Canonical evidence
 
