@@ -1,60 +1,81 @@
-# Override de PRODUCCIÓN. Se usa junto al base:
-#   docker compose -f docker-compose.yml -f docker-compose.prod.yml --profile full up -d
-#
-# Endurece la configuración: límites de recursos, healthchecks de la app,
-# políticas de reinicio, rotación de logs y secretos vía env_file (.env.prod).
+# Endurecimiento para staging y producción. Se combina con docker-compose.yml.
+# Cada VPS mantiene su propio .env.prod fuera del repositorio.
 
 services:
   postgres:
-    # En producción la BD no se expone al host: solo accesible en la red interna.
-    ports: []
-    deploy:
-      resources:
-        limits: { cpus: '1.0', memory: 1G }
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:?POSTGRES_USER es obligatorio}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD es obligatorio}
+      POSTGRES_DB: ${POSTGRES_DB:?POSTGRES_DB es obligatorio}
+    ports: !reset []
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"']
+    cpus: 1.0
+    mem_limit: 1g
     logging:
       driver: json-file
       options: { max-size: '10m', max-file: '3' }
+    networks: !override
+      - backend
 
   redis:
-    ports: []
-    deploy:
-      resources:
-        limits: { cpus: '0.5', memory: 512M }
+    ports: !reset []
+    cpus: 0.5
+    mem_limit: 512m
     logging:
       driver: json-file
       options: { max-size: '10m', max-file: '3' }
+    networks: !override
+      - backend
 
   api:
+    image: ghcr.io/mrdanlee/finvault-api:${IMAGE_TAG:?IMAGE_TAG es obligatorio}
     env_file:
-      - .env.prod
+      - ${FINVAULT_ENV_FILE:-.env.prod}
+    environment:
+      NODE_ENV: production
+      DATABASE_URL: ${DATABASE_URL:?DATABASE_URL es obligatorio}
+      REDIS_URL: ${REDIS_URL:?REDIS_URL es obligatorio}
+    ports: !override
+      - '127.0.0.1:${API_PORT:-3001}:3001'
     healthcheck:
       test: ['CMD', 'wget', '-qO-', 'http://127.0.0.1:3001/health']
       interval: 30s
       timeout: 5s
       retries: 3
       start_period: 15s
-    deploy:
-      resources:
-        limits: { cpus: '1.0', memory: 768M }
-      restart_policy:
-        condition: on-failure
-        max_attempts: 3
+    cpus: 1.0
+    mem_limit: 768m
     logging:
       driver: json-file
       options: { max-size: '10m', max-file: '5' }
+    networks: !override
+      - frontend
+      - backend
 
   web:
-    env_file:
-      - .env.prod
+    image: ghcr.io/mrdanlee/finvault-web:${IMAGE_TAG:?IMAGE_TAG es obligatorio}
+    environment:
+      NODE_ENV: production
+    ports: !override
+      - '127.0.0.1:${WEB_PORT:-3000}:3000'
     healthcheck:
       test: ['CMD', 'wget', '-qO-', 'http://127.0.0.1:3000/']
       interval: 30s
       timeout: 5s
       retries: 3
       start_period: 15s
-    deploy:
-      resources:
-        limits: { cpus: '1.0', memory: 512M }
+    cpus: 1.0
+    mem_limit: 512m
     logging:
       driver: json-file
       options: { max-size: '10m', max-file: '5' }
+    networks: !override
+      - frontend
+
+networks:
+  frontend:
+    driver: bridge
+  backend:
+    driver: bridge
+    internal: true
