@@ -240,7 +240,7 @@ fi
 
 PHASE="backup"
 mkdir -p -- "$BACKUP_DIR"
-if ! backup_output="$(BACKUP_CONTAINER="$BACKUP_CONTAINER" BACKUP_DIR="$BACKUP_DIR" bash scripts/backup.sh)"; then
+if ! backup_output="$(BACKUP_ENVIRONMENT="$ENVIRONMENT" BACKUP_CONTAINER="$BACKUP_CONTAINER" BACKUP_DIR="$BACKUP_DIR" bash scripts/backup.sh)"; then
   fail "$EXIT_BACKUP" "El backup previo a migraciones falló"
 fi
 mapfile -t backup_paths < <(printf '%s\n' "$backup_output" | awk '/^BACKUP_FILE=/ { sub(/^BACKUP_FILE=/, ""); print }')
