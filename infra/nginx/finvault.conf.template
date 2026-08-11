@@ -23,8 +23,8 @@ server {
     http2 on;
     server_name __WEB_DOMAIN__;
 
-    ssl_certificate /etc/letsencrypt/live/__WEB_DOMAIN__/fullchain.pem;
-    ssl_certificate_key /etc/letsencrypt/live/__WEB_DOMAIN__/privkey.pem;
+    ssl_certificate /etc/letsencrypt/live/__CERT_NAME__/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/__CERT_NAME__/privkey.pem;
     ssl_protocols TLSv1.2 TLSv1.3;
     ssl_session_cache shared:FinVaultTLS:10m;
     ssl_session_timeout 1d;
@@ -104,8 +104,8 @@ server {
     http2 on;
     server_name __API_DOMAIN__;
 
-    ssl_certificate /etc/letsencrypt/live/__API_DOMAIN__/fullchain.pem;
-    ssl_certificate_key /etc/letsencrypt/live/__API_DOMAIN__/privkey.pem;
+    ssl_certificate /etc/letsencrypt/live/__CERT_NAME__/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/__CERT_NAME__/privkey.pem;
     ssl_protocols TLSv1.2 TLSv1.3;
     ssl_session_cache shared:FinVaultTLS:10m;
     ssl_session_timeout 1d;
