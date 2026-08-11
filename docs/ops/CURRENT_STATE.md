@@ -178,6 +178,25 @@ The API image was built and exercised locally with a synthetic SHA; `/version`
 returned that exact SHA and the isolated runtime smoke passed. No image was
 published and no real deployment was performed.
 
+## Same-origin and Nginx — FASE 6
+
+FASE 6 is complete, locally validated and confirmed in Git by commit `cb18797`.
+
+- Production HTTP and SSE use `/api` under the web origin.
+- Socket.IO uses same-origin `/socket.io`.
+- The production web no longer depends on `NEXT_PUBLIC_API_URL` or
+  `NEXT_PUBLIC_SITE_URL` to select an environment.
+- Nginx templates route web, API, Socket.IO and SSE to their loopback services.
+- Public `/metrics` access is blocked while the loopback endpoint remains
+  available for local smoke and future restricted observability.
+- Staging and production renders differ only in their domains, so the exact
+  same immutable web image can be promoted between environments.
+- WebSocket, persistent SSE and HTTP routing were validated through an isolated
+  local Nginx stack. `nginx -t` passed for staging, production and HTTP renders.
+
+Real DNS, TLS certificate issuance and renewal with Certbot remain pending. The
+design has not yet been validated on the real staging VPS.
+
 ## Reproducibility
 
 The local Docker audit was executed from a dirty worktree. Therefore, the SHA
@@ -220,15 +239,9 @@ contains changes assigned to later deployment phases.
 
 No push has been performed for the local phase commits.
 
-Deferred local changes:
-
-- `NEXT_PUBLIC_API_URL: ''` remains an uncommitted same-origin change.
-- The `NEXT_PUBLIC_*` contract remains incompatible with environment-specific
-  values in one immutable image until the same-origin/Nginx phase resolves it.
-
 Next phase:
 
-1. Same-origin + Nginx.
+1. FASE 7 — GitHub Actions and staging-to-production promotion.
 
 ## Canonical evidence
 
@@ -239,3 +252,4 @@ Next phase:
 - `docs/ops/DOCKER_PRODUCTION_DESIGN.md`
 - `docs/ops/DEPLOYMENT_SCRIPT_DESIGN.md`
 - `docs/ops/HEALTH_AND_BUILD_IDENTITY.md`
+- `docs/ops/SAME_ORIGIN_AND_NGINX.md`

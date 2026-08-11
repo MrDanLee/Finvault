@@ -10,7 +10,7 @@ Date: 2026-08-10
 - Applied only `ENV HOSTNAME=0.0.0.0` to the web runtime image.
 - Built and validated a local, non-published web image.
 - Created commits `01abaa8`, `f116a27`, `3679636`, `e3a16a8`, `a3805c0`,
-  `3e31b34`, `a450b57`, `45252b5`, `dfcd276` and `4faa77d`.
+  `3e31b34`, `a450b57`, `45252b5`, `dfcd276`, `4faa77d` and `cb18797`.
 - Closed the web healthcheck blocker with the validated fix in `3679636`.
 - Completed and versioned FASE 1, the fail-fast VPS environment contract, in
   `a3805c0`.
@@ -23,6 +23,8 @@ Date: 2026-08-10
   `dfcd276`.
 - Completed and locally validated FASE 5, unified liveness, readiness, smoke
   and build identity, in `4faa77d`.
+- Completed and locally validated FASE 6, immutable same-origin web delivery
+  and Nginx routing, in `cb18797`.
 - Attempted read-only npm security queries.
 - Created a provisional dependency security triage.
 
@@ -88,6 +90,11 @@ npm audit --omit=dev --audit-level=high --json --offline
   expected SHA and rejected mismatches, timeouts and unavailable services.
 - Deploy smoke propagates the requested SHA during normal deployment and the
   previous SHA during application rollback.
+- FASE 6 validated same-origin HTTP/SSE under `/api`, Socket.IO under
+  `/socket.io`, public metrics blocking and deterministic Nginx renders.
+- `nginx -t` passed for staging, production and HTTP; local WebSocket and SSE
+  tests passed, and the final web image contained no environment domains or
+  `NEXT_PUBLIC_API_URL`/`NEXT_PUBLIC_SITE_URL`.
 - Registry-backed npm audits: blocked without a response and terminated.
 - Offline npm audit: completed with zero cached findings; non-authoritative.
 
@@ -118,13 +125,14 @@ a registry-backed audit returns advisory details.
 
 No architecture decision changed. No dependency version changed. No image was
 published, no push was performed and no deployment occurred. FASE 1 through
-FASE 5 are complete and versioned. Recovery still requires real S3 and staging
-VPS validation, and RPO/RTO remain unmeasured operational objectives. The
-same-origin / `NEXT_PUBLIC_*` conflict remains pending.
+FASE 6 are complete and versioned. Recovery still requires real S3 and staging
+VPS validation, and RPO/RTO remain unmeasured operational objectives. Real DNS,
+TLS/Certbot and Nginx installation remain unvalidated on the VPS.
 
 ## Next exact action
 
-Same-origin + Nginx. Do not begin until that phase is explicitly started.
+FASE 7 — finalizar workflow CI/CD y GitHub Environments. Do not begin until
+that phase is explicitly started.
 
 ## Do not forget
 
