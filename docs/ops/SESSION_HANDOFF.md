@@ -10,7 +10,7 @@ Date: 2026-08-10
 - Applied only `ENV HOSTNAME=0.0.0.0` to the web runtime image.
 - Built and validated a local, non-published web image.
 - Created commits `01abaa8`, `f116a27`, `3679636`, `e3a16a8`, `a3805c0`,
-  `3e31b34`, `a450b57`, `45252b5` and `dfcd276`.
+  `3e31b34`, `a450b57`, `45252b5`, `dfcd276` and `4faa77d`.
 - Closed the web healthcheck blocker with the validated fix in `3679636`.
 - Completed and versioned FASE 1, the fail-fast VPS environment contract, in
   `a3805c0`.
@@ -21,6 +21,8 @@ Date: 2026-08-10
   application rollback hardening, in `45252b5`.
 - Completed and locally validated FASE 4, verifiable backup and recovery, in
   `dfcd276`.
+- Completed and locally validated FASE 5, unified liveness, readiness, smoke
+  and build identity, in `4faa77d`.
 - Attempted read-only npm security queries.
 - Created a provisional dependency security triage.
 
@@ -80,6 +82,12 @@ npm audit --omit=dev --audit-level=high --json --offline
   backup rejected concurrent execution through `flock`.
 - A simulated S3 failure preserved the valid local backup and sidecars.
 - `scripts/deploy.sh` propagated correct staging and production backup metadata.
+- FASE 5 confirmed `/health` as dependency-free liveness and `/ready` as a
+  PostgreSQL-and-Redis gate returning HTTP 503 when either dependency fails.
+- `/version` returned the exact synthetic `GIT_SHA`; smoke passed with the
+  expected SHA and rejected mismatches, timeouts and unavailable services.
+- Deploy smoke propagates the requested SHA during normal deployment and the
+  previous SHA during application rollback.
 - Registry-backed npm audits: blocked without a response and terminated.
 - Offline npm audit: completed with zero cached findings; non-authoritative.
 
@@ -110,13 +118,13 @@ a registry-backed audit returns advisory details.
 
 No architecture decision changed. No dependency version changed. No image was
 published, no push was performed and no deployment occurred. FASE 1 through
-FASE 4 are complete and versioned. Recovery still requires real S3 and staging
-VPS validation, and RPO/RTO remain unmeasured operational objectives.
+FASE 5 are complete and versioned. Recovery still requires real S3 and staging
+VPS validation, and RPO/RTO remain unmeasured operational objectives. The
+same-origin / `NEXT_PUBLIC_*` conflict remains pending.
 
 ## Next exact action
 
-FASE 5 — unify smoke tests, health/readiness and build identity. Do not begin
-until that phase is explicitly started.
+Same-origin + Nginx. Do not begin until that phase is explicitly started.
 
 ## Do not forget
 

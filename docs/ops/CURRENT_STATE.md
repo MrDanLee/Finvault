@@ -29,9 +29,9 @@ Last updated: 2026-08-10
 
 Both images build successfully.
 
-The Docker audit was executed from the local worktree. The web bind fix was
-subsequently isolated and confirmed in Git, while the tested health/version
-endpoint changes remain uncommitted.
+The Docker audit was executed from the local worktree. The web bind fix and the
+health/readiness/build-identity contract were subsequently isolated, validated
+and confirmed in Git.
 
 - API: approximately 192 MiB.
 - Web: approximately 71 MiB.
@@ -43,7 +43,7 @@ API runtime validation passed:
 - Redis reachable;
 - `/health` OK;
 - `/ready` OK;
-- `/build` OK;
+- `/version` OK;
 - `/metrics` OK.
 
 The minimal web bind fix is confirmed in Git by commit `3679636`:
@@ -157,6 +157,27 @@ Remaining recovery risks:
 - The procedure has not yet been validated on the staging VPS.
 - Legacy backups without checksums remain accepted with an explicit warning.
 
+## Health and build identity — FASE 5
+
+FASE 5 is complete, locally validated and confirmed in Git by commit `4faa77d`.
+
+- `/health` is process liveness and does not query PostgreSQL or Redis.
+- `/ready` requires both PostgreSQL and Redis and returns HTTP 503 when either
+  dependency is unavailable.
+- `/metrics` remains the operational metrics endpoint.
+- `/version` is the only canonical build-identity endpoint and exposes only the
+  API protocol version, `GIT_SHA` and environment.
+- `GIT_SHA` is the sole deployed-artifact identity; `/build` and `APP_VERSION`
+  are not part of the contract.
+- `scripts/smoke.sh` validates `/health`, `/ready`, `/metrics`, `/version` and
+  exact agreement with the expected SHA.
+- `scripts/deploy.sh` propagates `EXPECTED_SHA` for both normal deployment and
+  application rollback smoke tests.
+
+The API image was built and exercised locally with a synthetic SHA; `/version`
+returned that exact SHA and the isolated runtime smoke passed. No image was
+published and no real deployment was performed.
+
 ## Reproducibility
 
 The local Docker audit was executed from a dirty worktree. Therefore, the SHA
@@ -201,14 +222,13 @@ No push has been performed for the local phase commits.
 
 Deferred local changes:
 
-- `APP_VERSION` remains an uncommitted build-identity change.
 - `NEXT_PUBLIC_API_URL: ''` remains an uncommitted same-origin change.
 - The `NEXT_PUBLIC_*` contract remains incompatible with environment-specific
   values in one immutable image until the same-origin/Nginx phase resolves it.
 
 Next phase:
 
-1. FASE 5 — unify smoke tests, health/readiness and build identity.
+1. Same-origin + Nginx.
 
 ## Canonical evidence
 
@@ -218,3 +238,4 @@ Next phase:
 - `docs/ops/ENVIRONMENT_CONFIGURATION.md`
 - `docs/ops/DOCKER_PRODUCTION_DESIGN.md`
 - `docs/ops/DEPLOYMENT_SCRIPT_DESIGN.md`
+- `docs/ops/HEALTH_AND_BUILD_IDENTITY.md`
