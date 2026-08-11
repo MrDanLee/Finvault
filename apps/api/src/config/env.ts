@@ -27,6 +27,7 @@ const envSchema = z
     // Servidor
     API_PORT: z.coerce.number().int().positive().default(3001),
     API_HOST: z.string().default('0.0.0.0'),
+    GIT_SHA: z.string().trim().min(1).default('development'),
     LOG_LEVEL: z
       .enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent'])
       .default('info'),
@@ -115,6 +116,9 @@ const envSchema = z
     }
     if (!/^rediss?:\/\//.test(env.REDIS_URL)) {
       addIssue('REDIS_URL', 'Debe utilizar el esquema redis:// o rediss://');
+    }
+    if (!/^[0-9a-f]{40}$/.test(env.GIT_SHA)) {
+      addIssue('GIT_SHA', 'Debe ser el SHA Git completo de 40 caracteres en producción');
     }
   });
 

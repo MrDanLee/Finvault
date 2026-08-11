@@ -11,6 +11,7 @@ const validProductionEnv: NodeJS.ProcessEnv = {
   ENCRYPTION_KEY: 'd'.repeat(64),
   WEB_URL: 'https://finvault.mrdanlee.dev',
   API_URL: 'https://api.finvault.mrdanlee.dev',
+  GIT_SHA: 'e'.repeat(40),
 };
 
 describe('loadEnv', () => {
@@ -46,6 +47,12 @@ describe('loadEnv', () => {
   it('rejects a partially configured optional integration', () => {
     expect(() => loadEnv({ ...validProductionEnv, GOOGLE_CLIENT_ID: 'google-client-id' })).toThrow(
       /deben configurarse juntos/,
+    );
+  });
+
+  it('requires a full Git SHA in production', () => {
+    expect(() => loadEnv({ ...validProductionEnv, GIT_SHA: 'development' })).toThrow(
+      /GIT_SHA: Debe ser el SHA Git completo/,
     );
   });
 

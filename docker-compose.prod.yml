@@ -34,6 +34,7 @@ services:
       - ${FINVAULT_ENV_FILE:-.env.prod}
     environment:
       NODE_ENV: production
+      GIT_SHA: ${IMAGE_TAG:?IMAGE_TAG es obligatorio}
       DATABASE_URL: ${DATABASE_URL:?DATABASE_URL es obligatorio}
       REDIS_URL: ${REDIS_URL:?REDIS_URL es obligatorio}
     ports: !override

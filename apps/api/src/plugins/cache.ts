@@ -16,6 +16,7 @@ import {
 export const cachePlugin = fp(async (fastify) => {
   if (fastify.env.NODE_ENV === 'test') {
     fastify.decorate('cache', createMemoryCache());
+    fastify.decorate('checkRedis', async () => undefined);
     return;
   }
 
@@ -35,6 +36,9 @@ export const cachePlugin = fp(async (fastify) => {
   // L1 (memoria, TTL corto) delante de L2 (Redis, compartida).
   const cache: Cache = createTieredCache(createMemoryCache(), createRedisCache(redis));
   fastify.decorate('cache', cache);
+  fastify.decorate('checkRedis', async () => {
+    await redis.ping();
+  });
 
   fastify.addHook('onClose', () => {
     redis.disconnect();

@@ -24,6 +24,8 @@ declare module 'fastify' {
     queues: AppQueues;
     /** Caché de aplicación (Redis, o en memoria en tests). */
     cache: Cache;
+    /** Comprueba directamente la disponibilidad de Redis para readiness. */
+    checkRedis: () => Promise<void>;
     /** Gateway de facturación (Stripe), o null si no está configurado. */
     billing: BillingGateway | null;
     /** preHandler que exige un access token válido. */

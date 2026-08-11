@@ -12,30 +12,30 @@ import type { FastifyPluginAsync } from 'fastify';
 export const healthRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.get('/health', async () => ({
     status: 'ok',
+    gitSha: fastify.env.GIT_SHA,
     uptime: process.uptime(),
     timestamp: new Date().toISOString(),
   }));
 
   fastify.get('/ready', async (_request, reply) => {
-    const checks: Record<string, 'ok' | 'down'> = { database: 'ok', cache: 'ok' };
+    const checks: Record<'postgres' | 'redis', 'ok' | 'down'> = {
+      postgres: 'ok',
+      redis: 'ok',
+    };
 
     try {
       await fastify.prisma.$queryRaw`SELECT 1`;
     } catch {
-      checks.database = 'down';
+      checks.postgres = 'down';
     }
 
     try {
-      const probe = `health:probe:${Date.now()}`;
-      await fastify.cache.set(probe, 1, 5);
-      if ((await fastify.cache.get<number>(probe)) !== 1) checks.cache = 'down';
-      await fastify.cache.del(probe);
+      await fastify.checkRedis();
     } catch {
-      checks.cache = 'down';
+      checks.redis = 'down';
     }
 
-    // La BD es crítica; la caché degrada con elegancia, así que no tumba readiness.
-    const ready = checks.database === 'ok';
+    const ready = checks.postgres === 'ok' && checks.redis === 'ok';
     return reply.code(ready ? 200 : 503).send({
       status: ready ? 'ready' : 'not-ready',
       checks,

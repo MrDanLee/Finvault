@@ -8,7 +8,7 @@ export const API_VERSION = 1;
  *
  * - Añade `X-API-Version` a todas las respuestas para que los clientes sepan
  *   contra qué versión hablan.
- * - Expone `GET /version` (no autenticada) con la versión y el commit desplegado.
+ * - Expone `GET /version` (no autenticada) con la versión de API y el SHA desplegado.
  *
  * Estrategia hacia adelante: los cambios incompatibles se publican bajo un nuevo
  * prefijo de URL (`/v2/...`) manteniendo `/v1` durante el periodo de deprecación.
@@ -21,8 +21,9 @@ export const apiVersionPlugin = fp((fastify, _opts, done) => {
   });
 
   fastify.get('/version', async () => ({
-    version: API_VERSION,
-    commit: process.env.GIT_SHA ?? 'dev',
+    apiVersion: API_VERSION,
+    gitSha: fastify.env.GIT_SHA,
+    environment: fastify.env.NODE_ENV,
   }));
 
   done();

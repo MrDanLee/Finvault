@@ -45,6 +45,7 @@ FROM node:20-alpine
 
 WORKDIR /app
 
+ARG GIT_SHA=development
 
 RUN apk add --no-cache tini wget
 
@@ -52,6 +53,7 @@ RUN addgroup -S nodejs \
   && adduser -S fastify -G nodejs
 
 ENV NODE_ENV=production
+ENV GIT_SHA=$GIT_SHA
 
 ###########################################################
 # node_modules

@@ -13,6 +13,7 @@ export const TEST_ENV: Env = {
   REDIS_URL: process.env.REDIS_URL ?? 'redis://localhost:6379',
   API_PORT: 3001,
   API_HOST: '0.0.0.0',
+  GIT_SHA: 'test-git-sha',
   LOG_LEVEL: 'silent',
   JWT_ACCESS_SECRET: 'test-access-secret-0123456789',
   JWT_REFRESH_SECRET: 'test-refresh-secret-0123456789',

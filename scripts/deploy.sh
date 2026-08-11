@@ -201,7 +201,7 @@ rollback_application() {
     log "ERROR: health falló después del rollback"
     return 1
   fi
-  if ! bash scripts/smoke.sh "$SMOKE_URL"; then
+  if ! EXPECTED_SHA="$PREVIOUS_SHA" bash scripts/smoke.sh "$SMOKE_URL"; then
     log "ERROR: smoke falló después del rollback"
     return 1
   fi
@@ -270,7 +270,7 @@ if ! wait_for_health; then
 fi
 
 PHASE="smoke"
-if ! bash scripts/smoke.sh "$SMOKE_URL"; then
+if ! EXPECTED_SHA="$REQUESTED_SHA" bash scripts/smoke.sh "$SMOKE_URL"; then
   post_start_failure "smoke" "$EXIT_SMOKE" "Los smoke tests de la nueva aplicación fallaron"
 fi
 
