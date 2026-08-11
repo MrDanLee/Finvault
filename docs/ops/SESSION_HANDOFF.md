@@ -1,6 +1,6 @@
 # FinVault — Session Handoff
 
-Date: 2026-08-10
+Date: 2026-08-11
 
 ## Completed
 
@@ -11,6 +11,7 @@ Date: 2026-08-10
 - Built and validated a local, non-published web image.
 - Created commits `01abaa8`, `f116a27`, `3679636`, `e3a16a8`, `a3805c0`,
   `3e31b34`, `a450b57`, `45252b5`, `dfcd276`, `4faa77d` and `cb18797`.
+- Created `b6d190c feat(ci): promote one immutable SHA through both environments`.
 - Closed the web healthcheck blocker with the validated fix in `3679636`.
 - Completed and versioned FASE 1, the fail-fast VPS environment contract, in
   `a3805c0`.
@@ -25,6 +26,8 @@ Date: 2026-08-10
   and build identity, in `4faa77d`.
 - Completed and locally validated FASE 6, immutable same-origin web delivery
   and Nginx routing, in `cb18797`.
+- Completed and versioned FASE 7, build-once immutable SHA promotion through
+  staging validation and production, in `b6d190c`.
 - Attempted read-only npm security queries.
 - Created a provisional dependency security triage.
 
@@ -124,15 +127,18 @@ a registry-backed audit returns advisory details.
 ## Decisions made
 
 No architecture decision changed. No dependency version changed. No image was
-published, no push was performed and no deployment occurred. FASE 1 through
-FASE 6 are complete and versioned. Recovery still requires real S3 and staging
-VPS validation, and RPO/RTO remain unmeasured operational objectives. Real DNS,
-TLS/Certbot and Nginx installation remain unvalidated on the VPS.
+published, no push was performed, the workflow was not executed and no
+deployment occurred. FASE 1 through FASE 7 are complete and versioned. Recovery
+still requires real S3 and staging VPS validation, and RPO/RTO remain unmeasured
+operational objectives. GitHub Environments, OVH application prerequisites,
+real DNS, TLS/Certbot, Nginx installation, firewall validation and the first
+workflow run remain pending.
 
 ## Next exact action
 
-FASE 7 — finalizar workflow CI/CD y GitHub Environments. Do not begin until
-that phase is explicitly started.
+Prepare OVH staging for the first real deployment and configure GitHub
+Environments. Do not push, execute the workflow or deploy until explicitly
+authorized.
 
 ## Do not forget
 

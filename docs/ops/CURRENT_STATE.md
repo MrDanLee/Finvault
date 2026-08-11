@@ -1,6 +1,6 @@
 # FinVault — Current State
 
-Last updated: 2026-08-10
+Last updated: 2026-08-11
 
 ## Environments
 
@@ -197,6 +197,36 @@ FASE 6 is complete, locally validated and confirmed in Git by commit `cb18797`.
 Real DNS, TLS certificate issuance and renewal with Certbot remain pending. The
 design has not yet been validated on the real staging VPS.
 
+## Immutable promotion pipeline — FASE 7
+
+FASE 7 is complete and confirmed in Git by commit `b6d190c`.
+
+- `DEPLOY_SHA` is the single canonical identity throughout the workflow.
+- API and web images are built once and published only with the exact SHA tag.
+- Staging and production promote exactly the same immutable images; production
+  never rebuilds them and the workflow does not use `latest`.
+- Staging deployment, public verification and Playwright E2E remain in one job
+  under the same environment lock.
+- Production depends on the complete staging validation and uses its own
+  non-cancelling deployment lock.
+- `EXPECTED_SHA` is the current smoke and deployment identity contract.
+
+The pipeline is versioned but has not been pushed or executed. The next work is
+not another pipeline refactor: it is preparing the external prerequisites for
+the first real staging deployment.
+
+Pending external staging prerequisites:
+
+- configure the `staging` and `production` GitHub Environments;
+- configure and verify staging DNS;
+- prepare `/opt/finvault/app` and permissions on OVH;
+- install the environment-specific `.env.prod` on OVH;
+- configure read-only GHCR access on OVH;
+- install and validate the rendered Nginx configuration;
+- issue and validate real TLS certificates with Certbot;
+- configure and verify the host firewall;
+- run and observe the first real workflow.
+
 ## Reproducibility
 
 The local Docker audit was executed from a dirty worktree. Therefore, the SHA
@@ -239,9 +269,10 @@ contains changes assigned to later deployment phases.
 
 No push has been performed for the local phase commits.
 
-Next phase:
+Next objective:
 
-1. FASE 7 — GitHub Actions and staging-to-production promotion.
+1. Prepare OVH staging for the first real deployment and configure GitHub
+   Environments.
 
 ## Canonical evidence
 
