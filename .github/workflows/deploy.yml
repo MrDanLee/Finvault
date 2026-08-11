@@ -2,34 +2,73 @@ name: Deploy
 
 on:
   workflow_run:
-    workflows: ["CI"]
+    workflows: ['CI']
     branches: [main]
     types: [completed]
   workflow_dispatch:
+    inputs:
+      deploy_sha:
+        description: Full 40-character Git SHA to deploy (defaults to the selected ref)
+        required: false
+        type: string
 
-concurrency:
-  group: deploy-${{ github.ref }}
-  cancel-in-progress: false
+permissions:
+  contents: read
 
 env:
   REGISTRY: ghcr.io
 
 jobs:
-  build-images:
-    name: Build & push images
+  resolve-deploy-sha:
+    name: Resolve validated SHA
     runs-on: ubuntu-latest
-    if: ${{ github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success' }}
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.head_branch == 'main' &&
+      github.event.workflow_run.head_repository.full_name == github.repository)
+    outputs:
+      deploy_sha: ${{ steps.sha.outputs.deploy_sha }}
 
+    steps:
+      - name: Resolve canonical deploy SHA
+        id: sha
+        shell: bash
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          WORKFLOW_RUN_SHA: ${{ github.event.workflow_run.head_sha }}
+          DISPATCH_SHA: ${{ inputs.deploy_sha || github.sha }}
+        run: |
+          set -euo pipefail
+          if [ "$EVENT_NAME" = 'workflow_run' ]; then
+            deploy_sha="$WORKFLOW_RUN_SHA"
+          else
+            deploy_sha="$DISPATCH_SHA"
+          fi
+          if [[ ! "$deploy_sha" =~ ^[0-9a-f]{40}$ ]]; then
+            echo 'DEPLOY_SHA must be a full lowercase 40-character Git SHA' >&2
+            exit 1
+          fi
+          echo "deploy_sha=$deploy_sha" >> "$GITHUB_OUTPUT"
+          echo "Canonical DEPLOY_SHA: $deploy_sha"
+
+  build-images:
+    name: Build and push immutable images
+    needs: resolve-deploy-sha
+    runs-on: ubuntu-latest
     permissions:
       contents: read
       packages: write
-
-    strategy:
-      matrix:
-        app: [api, web]
+    env:
+      DEPLOY_SHA: ${{ needs.resolve-deploy-sha.outputs.deploy_sha }}
+    outputs:
+      image_prefix: ${{ steps.image.outputs.prefix }}
 
     steps:
-      - uses: actions/checkout@v4
+      - name: Checkout validated commit
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ env.DEPLOY_SHA }}
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3
@@ -41,94 +80,316 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Prepare image name
+      - name: Prepare image prefix
         id: image
         shell: bash
         run: |
-          OWNER=$(echo "${{ github.repository_owner }}" | tr '[:upper:]' '[:lower:]')
-          REPO=$(echo "${{ github.event.repository.name }}" | tr '[:upper:]' '[:lower:]')
-          echo "prefix=$OWNER/$REPO" >> "$GITHUB_OUTPUT"
+          set -euo pipefail
+          repository="${GITHUB_REPOSITORY,,}"
+          echo "prefix=$repository" >> "$GITHUB_OUTPUT"
 
-      - name: Build and push ${{ matrix.app }}
+      - name: Build and push API
         uses: docker/build-push-action@v6
         with:
           context: .
-          file: apps/${{ matrix.app }}/Dockerfile
+          file: apps/api/Dockerfile
           push: true
-          tags: |
-            ${{ env.REGISTRY }}/${{ steps.image.outputs.prefix }}-${{ matrix.app }}:${{ github.sha }}
-            ${{ env.REGISTRY }}/${{ steps.image.outputs.prefix }}-${{ matrix.app }}:latest
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
+          build-args: |
+            GIT_SHA=${{ env.DEPLOY_SHA }}
+          tags: ${{ env.REGISTRY }}/${{ steps.image.outputs.prefix }}-api:${{ env.DEPLOY_SHA }}
+          cache-from: type=gha,scope=api
+          cache-to: type=gha,mode=max,scope=api
 
-  deploy-staging:
-    name: Deploy to staging
-    needs: build-images
+      - name: Build and push web
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: apps/web/Dockerfile
+          push: true
+          tags: ${{ env.REGISTRY }}/${{ steps.image.outputs.prefix }}-web:${{ env.DEPLOY_SHA }}
+          cache-from: type=gha,scope=web
+          cache-to: type=gha,mode=max,scope=web
+
+      - name: Create deployment bundle
+        shell: bash
+        run: |
+          set -euo pipefail
+          tar -czf finvault-deploy.tgz \
+            .env.prod.example \
+            docker-compose.yml \
+            docker-compose.prod.yml \
+            infra \
+            scripts
+
+      - name: Upload deployment bundle
+        uses: actions/upload-artifact@v4
+        with:
+          name: finvault-deploy-${{ env.DEPLOY_SHA }}
+          path: finvault-deploy.tgz
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Build summary
+        if: always()
+        shell: bash
+        env:
+          RESULT: ${{ job.status }}
+          IMAGE_PREFIX: ${{ steps.image.outputs.prefix }}
+        run: |
+          {
+            echo '## Immutable image build'
+            echo "- SHA: \`$DEPLOY_SHA\`"
+            echo "- API: \`$REGISTRY/$IMAGE_PREFIX-api:$DEPLOY_SHA\`"
+            echo "- Web: \`$REGISTRY/$IMAGE_PREFIX-web:$DEPLOY_SHA\`"
+            echo "- Result: **$RESULT**"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  validate-staging:
+    name: Deploy and validate OVH staging
+    needs: [resolve-deploy-sha, build-images]
     runs-on: ubuntu-latest
     environment: staging
+    concurrency:
+      group: finvault-deploy-staging
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      actions: read
+    env:
+      DEPLOY_SHA: ${{ needs.resolve-deploy-sha.outputs.deploy_sha }}
+      IMAGE_PREFIX: ${{ needs.build-images.outputs.image_prefix }}
+      SSH_HOST: ${{ vars.SSH_HOST }}
+      SSH_USER: ${{ vars.SSH_USER }}
+      API_URL: ${{ vars.API_URL }}
+      PLAYWRIGHT_BASE_URL: ${{ vars.WEB_URL }}
+      REMOTE_BUNDLE: /tmp/finvault-deploy-${{ needs.resolve-deploy-sha.outputs.deploy_sha }}.tgz
 
     steps:
-      - uses: actions/checkout@v4
+      - name: Checkout validated commit
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ env.DEPLOY_SHA }}
 
-      - name: Deploy
-        run: ./scripts/deploy.sh staging "${{ github.sha }}"
+      - name: Download deployment bundle
+        uses: actions/download-artifact@v4
+        with:
+          name: finvault-deploy-${{ env.DEPLOY_SHA }}
+          path: /tmp/finvault-bundle
 
-      - name: Smoke test staging
-        run: ./scripts/smoke.sh "${{ vars.STAGING_URL }}"
+      - name: Configure SSH
+        shell: bash
+        env:
+          SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
+          SSH_KNOWN_HOSTS: ${{ secrets.SSH_KNOWN_HOSTS }}
+        run: |
+          set -euo pipefail
+          [[ "$SSH_HOST" =~ ^[A-Za-z0-9.-]+$ ]] || { echo 'Invalid SSH_HOST' >&2; exit 1; }
+          [[ "$SSH_USER" =~ ^[A-Za-z_][A-Za-z0-9_-]*$ ]] || { echo 'Invalid SSH_USER' >&2; exit 1; }
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$SSH_PRIVATE_KEY" > ~/.ssh/id_ed25519
+          chmod 600 ~/.ssh/id_ed25519
+          printf '%s\n' "$SSH_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          chmod 600 ~/.ssh/known_hosts
 
-  e2e-staging:
-    name: E2E on staging
-    needs: deploy-staging
-    runs-on: ubuntu-latest
+      - name: Upload deployment bundle
+        shell: bash
+        run: |
+          set -euo pipefail
+          scp -i ~/.ssh/id_ed25519 \
+            -o BatchMode=yes \
+            -o IdentitiesOnly=yes \
+            -o StrictHostKeyChecking=yes \
+            -o UserKnownHostsFile=~/.ssh/known_hosts \
+            /tmp/finvault-bundle/finvault-deploy.tgz \
+            "$SSH_USER@$SSH_HOST:$REMOTE_BUNDLE"
 
-    steps:
-      - uses: actions/checkout@v4
+      - name: Deploy exact SHA on staging VPS
+        shell: bash
+        run: |
+          set -euo pipefail
+          ssh -i ~/.ssh/id_ed25519 \
+            -o BatchMode=yes \
+            -o IdentitiesOnly=yes \
+            -o StrictHostKeyChecking=yes \
+            -o UserKnownHostsFile=~/.ssh/known_hosts \
+            "$SSH_USER@$SSH_HOST" \
+            "bash -s -- '$DEPLOY_SHA' '$REMOTE_BUNDLE'" <<'REMOTE'
+          set -euo pipefail
+          deploy_sha="$1"
+          bundle="$2"
+          app_dir='/opt/finvault/app'
+          test -d "$app_dir"
+          test -f "$app_dir/.env.prod"
+          tar -xzf "$bundle" -C "$app_dir"
+          rm -f -- "$bundle"
+          cd "$app_dir"
+          bash ./scripts/deploy.sh staging "$deploy_sha"
+          REMOTE
 
-      - uses: actions/setup-node@v4
+      - name: Verify public staging API after internal smoke
+        shell: bash
+        env:
+          EXPECTED_SHA: ${{ env.DEPLOY_SHA }}
+        run: |
+          set -euo pipefail
+          temporary="$(mktemp -d)"
+          trap 'rm -rf -- "$temporary"' EXIT
+          for endpoint in health ready; do
+            curl --fail --silent --show-error \
+              --retry 4 --retry-all-errors --retry-delay 2 \
+              --connect-timeout 5 --max-time 10 \
+              --user-agent 'FinVault-Public-Smoke/1.0' \
+              --output /dev/null "$API_URL/$endpoint"
+          done
+          curl --fail --silent --show-error \
+            --retry 4 --retry-all-errors --retry-delay 2 \
+            --connect-timeout 5 --max-time 10 \
+            --user-agent 'FinVault-Public-Smoke/1.0' \
+            --output "$temporary/version.json" "$API_URL/version"
+          grep -Fq "\"gitSha\":\"$EXPECTED_SHA\"" "$temporary/version.json"
+
+      - name: Set up Node.js for E2E
+        uses: actions/setup-node@v4
         with:
           node-version: 20
           cache: npm
 
-      - run: npm ci
+      - name: Install dependencies
+        run: npm ci
 
-      - run: npx playwright install --with-deps chromium
+      - name: Install Playwright Chromium
+        run: npx playwright install --with-deps chromium
 
       - name: Run E2E against staging
         run: npm run test:e2e --workspace=@finvault/web
+
+      - name: Staging summary
+        if: always()
+        shell: bash
         env:
-          PLAYWRIGHT_BASE_URL: ${{ vars.STAGING_URL }}
+          RESULT: ${{ job.status }}
+        run: |
+          {
+            echo '## Staging deployment and validation'
+            echo '- Environment: `staging`'
+            echo "- SHA: \`$DEPLOY_SHA\`"
+            echo "- Images: \`$REGISTRY/$IMAGE_PREFIX-{api,web}:$DEPLOY_SHA\`"
+            echo "- Result: **$RESULT**"
+          } >> "$GITHUB_STEP_SUMMARY"
 
   deploy-production:
-  name: Deploy to production
+    name: Deploy to Hetzner production
+    needs: [resolve-deploy-sha, build-images, validate-staging]
+    runs-on: ubuntu-latest
+    environment: production
+    concurrency:
+      group: finvault-deploy-production
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      actions: read
+    env:
+      DEPLOY_SHA: ${{ needs.resolve-deploy-sha.outputs.deploy_sha }}
+      IMAGE_PREFIX: ${{ needs.build-images.outputs.image_prefix }}
+      SSH_HOST: ${{ vars.SSH_HOST }}
+      SSH_USER: ${{ vars.SSH_USER }}
+      API_URL: ${{ vars.API_URL }}
+      REMOTE_BUNDLE: /tmp/finvault-deploy-${{ needs.resolve-deploy-sha.outputs.deploy_sha }}.tgz
 
-  needs: e2e-staging
+    steps:
+      - name: Checkout validated commit
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ env.DEPLOY_SHA }}
 
-  runs-on: ubuntu-latest
+      - name: Download deployment bundle
+        uses: actions/download-artifact@v4
+        with:
+          name: finvault-deploy-${{ env.DEPLOY_SHA }}
+          path: /tmp/finvault-bundle
 
-  environment: production
+      - name: Configure SSH
+        shell: bash
+        env:
+          SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
+          SSH_KNOWN_HOSTS: ${{ secrets.SSH_KNOWN_HOSTS }}
+        run: |
+          set -euo pipefail
+          [[ "$SSH_HOST" =~ ^[A-Za-z0-9.-]+$ ]] || { echo 'Invalid SSH_HOST' >&2; exit 1; }
+          [[ "$SSH_USER" =~ ^[A-Za-z_][A-Za-z0-9_-]*$ ]] || { echo 'Invalid SSH_USER' >&2; exit 1; }
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$SSH_PRIVATE_KEY" > ~/.ssh/id_ed25519
+          chmod 600 ~/.ssh/id_ed25519
+          printf '%s\n' "$SSH_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          chmod 600 ~/.ssh/known_hosts
 
-  steps:
+      - name: Upload deployment bundle
+        shell: bash
+        run: |
+          set -euo pipefail
+          scp -i ~/.ssh/id_ed25519 \
+            -o BatchMode=yes \
+            -o IdentitiesOnly=yes \
+            -o StrictHostKeyChecking=yes \
+            -o UserKnownHostsFile=~/.ssh/known_hosts \
+            /tmp/finvault-bundle/finvault-deploy.tgz \
+            "$SSH_USER@$SSH_HOST:$REMOTE_BUNDLE"
 
-    - uses: actions/checkout@v4
+      - name: Deploy exact SHA on production VPS
+        shell: bash
+        run: |
+          set -euo pipefail
+          ssh -i ~/.ssh/id_ed25519 \
+            -o BatchMode=yes \
+            -o IdentitiesOnly=yes \
+            -o StrictHostKeyChecking=yes \
+            -o UserKnownHostsFile=~/.ssh/known_hosts \
+            "$SSH_USER@$SSH_HOST" \
+            "bash -s -- '$DEPLOY_SHA' '$REMOTE_BUNDLE'" <<'REMOTE'
+          set -euo pipefail
+          deploy_sha="$1"
+          bundle="$2"
+          app_dir='/opt/finvault/app'
+          test -d "$app_dir"
+          test -f "$app_dir/.env.prod"
+          tar -xzf "$bundle" -C "$app_dir"
+          rm -f -- "$bundle"
+          cd "$app_dir"
+          bash ./scripts/deploy.sh production "$deploy_sha"
+          REMOTE
 
-    - name: Configure SSH
-      run: |
-        mkdir -p ~/.ssh
+      - name: Verify public production API after internal smoke
+        shell: bash
+        env:
+          EXPECTED_SHA: ${{ env.DEPLOY_SHA }}
+        run: |
+          set -euo pipefail
+          temporary="$(mktemp -d)"
+          trap 'rm -rf -- "$temporary"' EXIT
+          for endpoint in health ready; do
+            curl --fail --silent --show-error \
+              --retry 4 --retry-all-errors --retry-delay 2 \
+              --connect-timeout 5 --max-time 10 \
+              --user-agent 'FinVault-Public-Smoke/1.0' \
+              --output /dev/null "$API_URL/$endpoint"
+          done
+          curl --fail --silent --show-error \
+            --retry 4 --retry-all-errors --retry-delay 2 \
+            --connect-timeout 5 --max-time 10 \
+            --user-agent 'FinVault-Public-Smoke/1.0' \
+            --output "$temporary/version.json" "$API_URL/version"
+          grep -Fq "\"gitSha\":\"$EXPECTED_SHA\"" "$temporary/version.json"
 
-        echo "${{ secrets.SSH_PRIVATE_KEY }}" > ~/.ssh/id_ed25519
-
-        chmod 600 ~/.ssh/id_ed25519
-
-        ssh-keyscan -H ${{ secrets.SSH_HOST }} >> ~/.ssh/known_hosts
-
-    - name: Deploy
-      run: |
-        ssh ${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }} << EOF
-
-        cd /opt/finvault/app
-
-        export IMAGE_TAG=${{ github.sha }}
-
-        ./scripts/deploy.sh production ${{ github.sha }}
-
-        EOF
+      - name: Production summary
+        if: always()
+        shell: bash
+        env:
+          RESULT: ${{ job.status }}
+        run: |
+          {
+            echo '## Production deployment'
+            echo '- Environment: `production`'
+            echo "- SHA: \`$DEPLOY_SHA\`"
+            echo "- Images: \`$REGISTRY/$IMAGE_PREFIX-{api,web}:$DEPLOY_SHA\`"
+            echo "- Result: **$RESULT**"
+          } >> "$GITHUB_STEP_SUMMARY"
