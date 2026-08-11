@@ -7,13 +7,11 @@ import { I18nProvider } from '@/lib/i18n';
 import { ServiceWorkerRegister } from '@/components/service-worker-register';
 import './globals.css';
 
-const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? 'https://finvault.app';
 const title = 'FinVault — Gestión inteligente de tu dinero';
 const description =
   'Cuentas, presupuestos, analíticas en tiempo real y pagos seguros con Stripe. Tu fintech personal.';
 
 export const metadata: Metadata = {
-  metadataBase: new URL(siteUrl),
   title: { default: title, template: '%s · FinVault' },
   description,
   keywords: ['fintech', 'finanzas personales', 'presupuestos', 'pagos', 'Stripe', 'analíticas'],
@@ -28,14 +26,11 @@ export const metadata: Metadata = {
     siteName: 'FinVault',
     title,
     description,
-    url: siteUrl,
-    images: [{ url: '/icon.svg', width: 512, height: 512, alt: 'FinVault' }],
   },
   twitter: {
     card: 'summary_large_image',
     title,
     description,
-    images: ['/icon.svg'],
   },
   robots: { index: true, follow: true },
 };

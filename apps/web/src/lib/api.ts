@@ -1,4 +1,5 @@
 import axios, { type AxiosRequestConfig } from 'axios';
+import { API_BASE_URL } from './service-endpoints';
 
 /**
  * Cliente HTTP hacia la API.
@@ -10,9 +11,7 @@ import axios, { type AxiosRequestConfig } from 'axios';
  *   reintenta la petición original (single-flight: una sola llamada de refresh
  *   aunque caduquen varias peticiones a la vez).
  */
-const BASE_URL = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3001';
-
-export const api = axios.create({ baseURL: BASE_URL, withCredentials: true });
+export const api = axios.create({ baseURL: API_BASE_URL, withCredentials: true });
 
 let accessToken: string | null = null;
 
@@ -44,7 +43,7 @@ export async function refreshSession(): Promise<string | null> {
     const { data } = await axios.post<RefreshResponse>(
       '/auth/refresh',
       {},
-      { baseURL: BASE_URL, withCredentials: true },
+      { baseURL: API_BASE_URL, withCredentials: true },
     );
     setAccessToken(data.accessToken);
     return data.accessToken;

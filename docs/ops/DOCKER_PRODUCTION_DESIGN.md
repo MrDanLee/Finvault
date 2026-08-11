@@ -118,11 +118,12 @@ la definición Compose.
 Los defaults inseguros del archivo base solo existen para desarrollo y quedan
 sustituidos por el overlay en staging/production.
 
-## Riesgo diferido: variables públicas de Next.js
+## Promoción inmutable de la web
 
-El contrato `NEXT_PUBLIC_*` frente a la promoción de la misma imagen entre
-staging y producción se resolverá en la fase same-origin/Nginx. Este diseño no
-modifica ese comportamiento ni introduce una solución parcial.
+La web no recibe una URL de API específica del entorno. El navegador usa
+`/api`, `/socket.io` y `/api/stream` bajo el origen de la web, y Nginx reenvía
+esas rutas a la API. Por tanto, Compose no inyecta `NEXT_PUBLIC_API_URL` y la
+misma imagen web puede promoverse de staging a producción.
 
 ## Evidencia runtime
 

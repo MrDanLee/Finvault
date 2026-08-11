@@ -26,8 +26,6 @@ required=(
   ENCRYPTION_KEY
   WEB_URL
   API_URL
-  NEXT_PUBLIC_API_URL
-  NEXT_PUBLIC_SITE_URL
 )
 
 value_of() {
@@ -120,22 +118,13 @@ if [[ "$redis_url" != redis://redis:6379* ]] && [[ "$redis_url" != rediss://* ]]
   fail=1
 fi
 
-for key in WEB_URL API_URL NEXT_PUBLIC_API_URL NEXT_PUBLIC_SITE_URL; do
+for key in WEB_URL API_URL; do
   value="$(value_of "$key")"
   if [[ "$value" != https://* ]]; then
     echo "$key debe utilizar HTTPS" >&2
     fail=1
   fi
 done
-
-if [ "$(value_of NEXT_PUBLIC_API_URL)" != "$(value_of API_URL)" ]; then
-  echo "NEXT_PUBLIC_API_URL debe coincidir con API_URL" >&2
-  fail=1
-fi
-if [ "$(value_of NEXT_PUBLIC_SITE_URL)" != "$(value_of WEB_URL)" ]; then
-  echo "NEXT_PUBLIC_SITE_URL debe coincidir con WEB_URL" >&2
-  fail=1
-fi
 
 for pair in 'GOOGLE_CLIENT_ID GOOGLE_CLIENT_SECRET' 'GITHUB_CLIENT_ID GITHUB_CLIENT_SECRET' 'STRIPE_SECRET_KEY STRIPE_WEBHOOK_SECRET'; do
   read -r first second <<<"$pair"

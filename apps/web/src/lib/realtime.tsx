@@ -13,8 +13,7 @@ import { io, type Socket } from 'socket.io-client';
 import { useAuth } from './auth-context';
 import { getAccessToken } from './api';
 import { getUnreadCount, type AppNotification } from './api/notifications';
-
-const SOCKET_URL = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3001';
+import { SOCKET_ORIGIN } from './service-endpoints';
 
 /** Recursos que pueden invalidarse para forzar un refetch en la UI. */
 export type InvalidateResource = 'transactions' | 'accounts' | 'budgets' | 'goals';
@@ -76,7 +75,7 @@ export function RealtimeProvider({ children }: { children: ReactNode }) {
     const token = getAccessToken();
     if (!user || !token) return;
 
-    const socket: Socket = io(SOCKET_URL, {
+    const socket: Socket = io(SOCKET_ORIGIN, {
       transports: ['websocket'],
       auth: { token },
     });

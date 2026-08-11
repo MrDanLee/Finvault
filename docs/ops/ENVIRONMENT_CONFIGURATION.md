@@ -43,8 +43,6 @@ El validador lee el archivo sin exportar ni imprimir sus secretos.
 | `ENCRYPTION_KEY` | API | Exactamente 64 caracteres hexadecimales (32 bytes). |
 | `WEB_URL` | API | URL HTTPS pública de la web. |
 | `API_URL` | API | URL HTTPS pública de la API. |
-| `NEXT_PUBLIC_API_URL` | Web | URL pública; debe coincidir con `API_URL`. |
-| `NEXT_PUBLIC_SITE_URL` | Web | URL pública; debe coincidir con `WEB_URL`. |
 
 ### Secretas
 
@@ -58,7 +56,7 @@ El validador lee el archivo sin exportar ni imprimir sus secretos.
 
 ### Públicas
 
-- `WEB_URL`, `API_URL`, `NEXT_PUBLIC_API_URL` y `NEXT_PUBLIC_SITE_URL`.
+- `WEB_URL` y `API_URL`.
 - `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY`, si Stripe está habilitado.
 - `GOOGLE_CLIENT_ID` y `GITHUB_CLIENT_ID`, si OAuth está habilitado.
 - Puertos, nombres internos de servicio, nombres de base de datos e IDs de
@@ -87,11 +85,10 @@ vacíos conservan el comportamiento opcional que ya implementa la aplicación.
 
 - `DATABASE_URL` y `DIRECT_URL` se construyen con `POSTGRES_USER`, la contraseña
   URL-encoded, el host interno `postgres`, el puerto `5432` y `POSTGRES_DB`.
-- `NEXT_PUBLIC_API_URL` replica `API_URL`; `NEXT_PUBLIC_SITE_URL` replica
-  `WEB_URL`.
-- `IMAGE_TAG`, `APP_VERSION` y `GIT_SHA` describen la identidad del artefacto y
-  no pertenecen al archivo de secretos. Su contrato definitivo corresponde a
-  una fase posterior.
+- La web usa `/api` y `/socket.io` bajo su propio origen; no necesita una URL
+  pública distinta por entorno.
+- `IMAGE_TAG` y `GIT_SHA` describen la única identidad del artefacto y no
+  pertenecen al archivo de secretos.
 - `FINVAULT_ENV_FILE` y `ENV_FILE` seleccionan el archivo para Compose/deploy;
   el valor canónico en los VPS es `.env.prod`.
 - `BACKUP_DIR`, `BACKUP_CONTAINER`, `RETENTION_DAYS`, `HEALTH_URL` y `SMOKE_URL`
@@ -112,8 +109,6 @@ vacíos conservan el comportamiento opcional que ya implementa la aplicación.
 |---|---|---|
 | `WEB_URL` | `https://staging.finvault.mrdanlee.dev` | `https://finvault.mrdanlee.dev` |
 | `API_URL` | `https://api.staging.finvault.mrdanlee.dev` | `https://api.finvault.mrdanlee.dev` |
-| `NEXT_PUBLIC_API_URL` | `https://api.staging.finvault.mrdanlee.dev` | `https://api.finvault.mrdanlee.dev` |
-| `NEXT_PUBLIC_SITE_URL` | `https://staging.finvault.mrdanlee.dev` | `https://finvault.mrdanlee.dev` |
 
 Ejemplo de staging, omitiendo secretos:
 
@@ -121,8 +116,6 @@ Ejemplo de staging, omitiendo secretos:
 NODE_ENV=production
 WEB_URL=https://staging.finvault.mrdanlee.dev
 API_URL=https://api.staging.finvault.mrdanlee.dev
-NEXT_PUBLIC_API_URL=https://api.staging.finvault.mrdanlee.dev
-NEXT_PUBLIC_SITE_URL=https://staging.finvault.mrdanlee.dev
 ```
 
 Ejemplo de producción, omitiendo secretos:
@@ -131,8 +124,6 @@ Ejemplo de producción, omitiendo secretos:
 NODE_ENV=production
 WEB_URL=https://finvault.mrdanlee.dev
 API_URL=https://api.finvault.mrdanlee.dev
-NEXT_PUBLIC_API_URL=https://api.finvault.mrdanlee.dev
-NEXT_PUBLIC_SITE_URL=https://finvault.mrdanlee.dev
 ```
 
 ## PostgreSQL y Prisma
@@ -179,8 +170,8 @@ este documento no contiene ninguna salida ni secreto generado.
 ## Validación fail-fast
 
 `scripts/validate-env.sh` rechaza variables ausentes o duplicadas, placeholders,
-secretos cortos o conocidos, URLs públicas sin HTTPS, inconsistencias entre las
-URLs públicas, conexiones PostgreSQL incoherentes con los nombres de Compose,
+secretos cortos o conocidos, URLs públicas sin HTTPS, conexiones PostgreSQL
+incoherentes con los nombres de Compose,
 configuraciones parciales de OAuth/Stripe y permisos distintos de `600` o `400`.
 
 La API aplica además validación condicional al arrancar: en `production`
