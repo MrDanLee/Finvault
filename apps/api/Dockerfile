@@ -47,6 +47,9 @@ WORKDIR /app
 
 ARG GIT_SHA=development
 
+LABEL org.opencontainers.image.title="FinVault API"
+LABEL org.opencontainers.image.description="FinVault financial API built with Fastify"
+
 RUN apk add --no-cache tini wget
 
 RUN addgroup -S nodejs \

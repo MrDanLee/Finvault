@@ -42,6 +42,9 @@ FROM node:20-alpine AS runner
 
 WORKDIR /app
 
+LABEL org.opencontainers.image.title="FinVault Web"
+LABEL org.opencontainers.image.description="FinVault financial web application built with Next.js"
+
 RUN apk add --no-cache tini wget \
   && addgroup --system --gid 1001 nodejs \
   && adduser --system --uid 1001 nextjs
