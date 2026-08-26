@@ -8,6 +8,8 @@ import { useAsync } from '@/hooks/use-async';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { CategoryIcon } from '@/components/categories/category-icon';
+import { cn } from '@/lib/utils';
 
 function today(): string {
   return new Date().toISOString().slice(0, 10);
@@ -46,6 +48,7 @@ export function NewTransactionDialog({ onCreated, onMutate, onError }: NewTransa
   const [submitting, setSubmitting] = useState(false);
 
   const visibleCategories = (categories.data ?? []).filter((c) => c.type === type);
+  const selectedCategory = visibleCategories.find((category) => category.id === categoryId);
 
   async function submit() {
     const account = accountId || accounts.data?.[0]?.id;
@@ -144,20 +147,30 @@ export function NewTransactionDialog({ onCreated, onMutate, onError }: NewTransa
               </div>
               <div className="space-y-2">
                 <Label htmlFor="category">Categoría (opcional)</Label>
-                <select
-                  id="category"
-                  className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm"
-                  value={categoryId}
-                  onChange={(e) => setCategoryId(e.target.value)}
-                >
-                  <option value="">Automática</option>
-                  {visibleCategories.map((c) => (
-                    <option key={c.id} value={c.id}>
-                      {c.icon ? `${c.icon} ` : ''}
-                      {c.name}
-                    </option>
-                  ))}
-                </select>
+                <div className="relative">
+                  {selectedCategory && (
+                    <CategoryIcon
+                      icon={selectedCategory.icon}
+                      className="pointer-events-none absolute left-3 top-3 text-muted-foreground"
+                    />
+                  )}
+                  <select
+                    id="category"
+                    className={cn(
+                      'h-10 w-full rounded-md border border-input bg-background px-3 text-sm',
+                      selectedCategory && 'pl-10',
+                    )}
+                    value={categoryId}
+                    onChange={(e) => setCategoryId(e.target.value)}
+                  >
+                    <option value="">Automática</option>
+                    {visibleCategories.map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {c.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
               </div>
               <div className="space-y-2">
                 <Label htmlFor="desc">Descripción</Label>

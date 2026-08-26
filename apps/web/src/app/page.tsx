@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { ArrowRight, BarChart3, Bell, CreditCard, ShieldCheck, Wallet, Zap } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { FinVaultLogo } from '@/components/brand/finvault-logo';
 
 const FEATURES = [
   {
@@ -40,9 +41,7 @@ export default function LandingPage() {
     <main className="flex min-h-screen flex-col">
       {/* Header */}
       <header className="flex items-center justify-between px-6 py-4 md:px-10">
-        <div className="flex items-center gap-2 text-lg font-bold">
-          <span aria-hidden>🏦</span> FinVault
-        </div>
+        <FinVaultLogo className="text-lg" />
         <div className="flex items-center gap-2">
           <Link href="/login">
             <Button variant="ghost">Iniciar sesión</Button>

@@ -7,14 +7,14 @@ const prisma = new PrismaClient();
  * Disponibles para todos los usuarios desde el primer día.
  */
 const DEFAULT_CATEGORIES = [
-  { name: 'Salario', icon: '💼', color: '#22c55e', type: 'INCOME' as const },
-  { name: 'Inversiones', icon: '📈', color: '#10b981', type: 'INCOME' as const },
-  { name: 'Comida', icon: '🍔', color: '#f97316', type: 'EXPENSE' as const },
-  { name: 'Transporte', icon: '🚗', color: '#3b82f6', type: 'EXPENSE' as const },
-  { name: 'Salud', icon: '🏥', color: '#ef4444', type: 'EXPENSE' as const },
-  { name: 'Ocio', icon: '🎮', color: '#a855f7', type: 'EXPENSE' as const },
-  { name: 'Hogar', icon: '🏠', color: '#eab308', type: 'EXPENSE' as const },
-  { name: 'Otros', icon: '📦', color: '#64748b', type: 'EXPENSE' as const },
+  { name: 'Salario', icon: 'briefcase', color: '#22c55e', type: 'INCOME' as const },
+  { name: 'Inversiones', icon: 'investments', color: '#10b981', type: 'INCOME' as const },
+  { name: 'Comida', icon: 'food', color: '#f97316', type: 'EXPENSE' as const },
+  { name: 'Transporte', icon: 'transport', color: '#3b82f6', type: 'EXPENSE' as const },
+  { name: 'Salud', icon: 'health', color: '#ef4444', type: 'EXPENSE' as const },
+  { name: 'Ocio', icon: 'leisure', color: '#a855f7', type: 'EXPENSE' as const },
+  { name: 'Hogar', icon: 'home', color: '#eab308', type: 'EXPENSE' as const },
+  { name: 'Otros', icon: 'other', color: '#64748b', type: 'EXPENSE' as const },
 ];
 
 async function main(): Promise<void> {
@@ -24,7 +24,7 @@ async function main(): Promise<void> {
   for (const cat of DEFAULT_CATEGORIES) {
     await prisma.category.upsert({
       where: { id: `default-${cat.name.toLowerCase()}` },
-      update: {},
+      update: { icon: cat.icon, color: cat.color },
       create: { id: `default-${cat.name.toLowerCase()}`, isDefault: true, ...cat },
     });
   }

@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useI18n } from '@/lib/i18n';
+import { FinVaultLogo } from '@/components/brand/finvault-logo';
 
 const NAV_ITEMS = [
   { href: '/dashboard', key: 'nav.dashboard', icon: LayoutDashboard },
@@ -44,9 +45,8 @@ export function Sidebar() {
 
   return (
     <aside className="hidden w-64 shrink-0 border-r bg-card md:flex md:flex-col">
-      <div className="flex h-16 items-center gap-2 border-b px-6 text-lg font-bold">
-        <span aria-hidden>🏦</span>
-        <span>FinVault</span>
+      <div className="flex h-16 items-center border-b px-6">
+        <FinVaultLogo className="text-lg" />
       </div>
       <nav aria-label="Navegación principal" className="flex-1 space-y-1 p-4">
         {NAV_ITEMS.map(({ href, key, icon: Icon }) => {
